@@ -94,6 +94,17 @@ module RBGL
         @depth_buffer.fill(depth)
       end
 
+      # Saves the image as PNG, BMP, or binary PPM. The extension of the path selects the format.
+      def write(path)
+        extension = File.extname(path).downcase
+        unless %w[.png .bmp .ppm].include?(extension)
+          raise ArgumentError, "Cannot save #{path}: use a .png, .bmp, or .ppm file name"
+        end
+
+        GUI::FileBackend::FrameWriter.build(extension.delete_prefix(".").to_sym, ppm_mode: :binary).write(path.to_s, self)
+        self
+      end
+
       def to_ppm
         ppm = String.new(capacity: @width * @height * 12, encoding: Encoding::BINARY)
         ppm << "P3\n#{@width} #{@height}\n255\n"

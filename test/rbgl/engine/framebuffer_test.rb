@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require_relative "../../test_helper"
+require "pathname"
+require "tmpdir"
 
 class FramebufferTest < Test::Unit::TestCase
   test "builds a framebuffer from RGBA bytes" do
@@ -274,6 +276,25 @@ class FramebufferTest < Test::Unit::TestCase
   test "to_ppm_binary generates valid binary PPM" do
     ppm = @fb.to_ppm_binary
     assert ppm.start_with?("P6\n10 10\n255\n")
+  end
+
+  test "write saves the format that the extension names" do
+    @fb.set_pixel(3, 0, Larb::Color.new(1.0, 0.0, 0.0, 1.0))
+    Dir.mktmpdir do |directory|
+      ppm, bmp, png = %w[a.ppm a.bmp a.PNG].map { |name| File.join(directory, name) }
+      [ppm, bmp, Pathname(png)].each { |path| assert_same @fb, @fb.write(path) }
+
+      assert_equal @fb.to_ppm_binary, File.binread(ppm)
+      assert_equal "BM", File.binread(bmp, 2)
+      assert_equal @fb.to_rgba_bytes, Tessel.read(png).bytes
+    end
+  end
+
+  test "write rejects other extensions" do
+    %w[shot.jpg shot].each do |path|
+      error = assert_raise(ArgumentError) { @fb.write(path) }
+      assert_includes error.message, "Cannot save #{path}"
+    end
   end
 
   test "to_rgba_bytes generates RGBA byte array" do

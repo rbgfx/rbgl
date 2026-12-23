@@ -25,6 +25,7 @@ class ReadmeExamplesTest < Test::Unit::TestCase
 
         assert_predicate status, :success?, "README example #{name} failed:\n#{stdout}\n#{stderr}"
         assert_path_exist File.join(directory, "frames", "frame_00000.ppm") if name == "file-triangle"
+        4.times { |view| assert_path_exist File.join(directory, "cube_#{view}.png") } if name == "cube"
       end
     end
   end

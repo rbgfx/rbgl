@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Add `Window#fullscreen=`, `Window#fullscreen?`, and `Window#cursor_visible=` on Cocoa, X11, and Wayland.
+- Add `Framebuffer#write` to save an image as PNG, BMP, or PPM, with or without a window.
 - Add `Window#key_down?` for held keys.
 - Add `Window#mouse_down?` and `Window#mouse_position` for dragging and pointing in the render loop.
 - Emit `:focus` and `:blur` on Wayland and X11.

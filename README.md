@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-750014.svg" alt="License"></a>
 </p>
 
-[Features](#features) · [Installation](#installation) · [Quick Start](#quick-start) · [Events](#events) · [File Backend](#file-backend)
+[Features](#features) · [Installation](#installation) · [Quick Start](#quick-start) · [3D scenes](#3d-scenes) · [Events](#events) · [File Backend](#file-backend)
 
 ***
 
@@ -99,6 +99,68 @@ window = RBGL::GUI::Window.new(
 ```
 
 `:auto` chooses Cocoa on macOS and prefers Wayland before X11 on Linux. You can select `:cocoa`, `:wayland`, or `:x11` explicitly.
+
+## 3D scenes
+
+This complete example draws a textured, lit cube without a window and saves four views of it as `cube_0.png` to `cube_3.png`:
+
+<!-- rbgl-doctest: cube -->
+```ruby
+require "rbgl"
+
+include Larb
+include RBGL::Engine
+
+pipeline = Pipeline.create do
+  vertex do |input, uniforms, output|
+    output.position = uniforms.camera * uniforms.model * input.position.to_vec4
+    output.normal = (uniforms.model * input.normal.to_vec4(0.0)).xyz
+    output.uv = input.uv
+  end
+
+  fragment do |input, uniforms, output|
+    light = max(dot(normalize(input.normal), uniforms.light), 0.0) * 0.8 + 0.2
+    texel = texture(uniforms.checker, input.uv)
+    output.color = Color.rgb(texel.r * light, texel.g * light, texel.b * light)
+  end
+end
+
+vertices = [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]].flat_map do |x, y, z|
+  normal = Vec3[x, y, z]
+  up = y.zero? ? Vec3[0, 1, 0] : Vec3[0, 0, 1]
+  right = up.cross(normal)
+  [[0, 1], [1, 1], [1, 0], [0, 0]].map do |u, v|
+    { position: normal + right * (u * 2 - 1) + up * (1 - v * 2), normal: normal, uv: Vec2[u, v] }
+  end
+end
+indices = 6.times.flat_map { |face| [0, 1, 2, 0, 2, 3].map { |corner| face * 4 + corner } }
+checker = 4096.times.map { |i| (i % 64 / 8 + i / 512).even? ? [240, 200, 80, 255] : [60, 80, 160, 255] }
+
+context = Context.new(width: 200, height: 200)
+context.bind_pipeline(pipeline)
+context.bind_vertex_buffer(VertexBuffer.from_array(VertexLayout.position_normal_uv, vertices))
+context.bind_index_buffer(IndexBuffer.new(indices))
+context.set_uniforms(
+  camera: Mat4.perspective(Math::PI / 4, context.aspect_ratio, 0.1, 100) * Mat4.look_at(Vec3[0, 2, 6], Vec3.zero, Vec3.up),
+  light: Vec3[0.4, 0.7, 0.6].normalize,
+  checker: Texture.from_rgba_bytes(64, 64, checker.flatten.pack("C*"))
+)
+
+4.times do |view|
+  context.clear(color: Color.from_hex("#101827"))
+  context.set_uniform(:model, Mat4.rotation_y(view * Math::PI / 8))
+  context.draw_elements(:triangles, indices.size)
+  context.framebuffer.write("cube_#{view}.png")
+end
+```
+
+- `VertexLayout` offers `position_only`, `position_color`, `position_normal_uv`, and `position_normal_uv_color`. Describe any other layout with a block, such as `VertexLayout.new { attribute :position, 3; attribute :normal, 3 }`.
+- `draw_elements` draws the vertices that the index buffer names, and `draw_arrays` draws them in their order. Both accept `:triangles`, `:triangle_strip`, `:triangle_fan`, `:lines`, and `:points`.
+- The depth test is on. Only triangles whose corners appear counterclockwise are drawn, unless you set `pipeline.cull_mode` to `:none` or `:front`. For translucent colors, set `pipeline.blend_mode = :alpha`, and draw from back to front.
+- `Framebuffer#write` saves `.png`, `.bmp`, and `.ppm` files. It also takes a screenshot of a window with `window.context.framebuffer.write("shot.png")`. PNG files require the `tessel` gem.
+- [Riggle](https://github.com/rbgfx/riggle) loads OBJ and glTF models into these buffers, and the [Larb](https://github.com/rbgfx/larb) README shows how to find the object under the mouse.
+
+Shaders run in Ruby for every pixel. Start programs with `ruby --yjit` to render about twice as fast.
 
 ## Points
 
