@@ -18,10 +18,10 @@ module RBGL
             v0, v1 = v1, v0
           end
 
-          x0 = p0.x.round
-          y0 = p0.y.round
-          x1 = p1.x.round
-          y1 = p1.y.round
+          x0 = p0.x.floor
+          y0 = p0.y.floor
+          x1 = p1.x.floor
+          y1 = p1.y.floor
 
           dx = (x1 - x0).abs
           dy = -(y1 - y0).abs

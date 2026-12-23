@@ -114,6 +114,23 @@ class RasterizerTest < Test::Unit::TestCase
     assert_equal forward, reverse
   end
 
+  test "line endpoints cover the same pixels as points" do
+    framebuffer = RBGL::Engine::Framebuffer.new(8, 8)
+    rasterizer = RBGL::Engine::Rasterizer.new(framebuffer)
+    bottom_row = 1 - (2 * 7.75 / 8)
+    endpoints = [create_vertex(-0.55, bottom_row, 0.0), create_vertex(0.95, bottom_row, 0.0)]
+
+    endpoints.each { |vertex| rasterizer.rasterize_point(vertex, @fragment_shader, @uniforms) }
+    points = framebuffer.each_packed_pixel.to_a
+    framebuffer.clear
+    rasterizer.rasterize_line(*endpoints, @fragment_shader, @uniforms)
+    line = framebuffer.each_packed_pixel.to_a
+
+    red = points.max
+    assert_equal [57, 63], points.each_index.select { |index| points[index] == red }
+    assert_equal (57..63).to_a, line.each_index.select { |index| line[index] == red }
+  end
+
   test "rasterize_triangle interpolates depth in screen space" do
     framebuffer = RBGL::Engine::Framebuffer.new(4, 4)
     rasterizer = RBGL::Engine::Rasterizer.new(framebuffer)
