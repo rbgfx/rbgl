@@ -1106,6 +1106,9 @@ class X11BackendTest < Test::Unit::TestCase
     events = backend.poll_events
 
     assert_equal (1..7).to_a, events.select { |event| event.type == :mouse_press }.map(&:button)
+    %i[mouse_press mouse_release].each do |type|
+      assert_equal [:left, :middle, :right, nil, nil, nil, nil], events.select { |event| event.type == type }.map(&:button_name)
+    end
     assert_equal(
       [[0.0, 10.0], [0.0, -10.0], [10.0, 0.0], [-10.0, 0.0]],
       events.select { |event| event.type == :scroll }.map { |event| [event.dx, event.dy] }

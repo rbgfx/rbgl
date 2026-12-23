@@ -9,6 +9,9 @@ module RBGL
     end
 
     class Backend
+      # The X11 numbering. Cocoa has its own.
+      BUTTON_NAMES = { 1 => :left, 2 => :middle, 3 => :right }.freeze
+
       attr_reader :width, :height, :title
 
       def initialize(width, height, title = "RBGL", **_options)

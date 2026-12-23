@@ -169,9 +169,9 @@ module RBGL
           when :key_release
             Event.new(:key_release, key: @display.key_for_keycode(raw[:keycode]), keycode: raw[:keycode])
           when :button_press
-            Event.new(:mouse_press, x: raw[:x], y: raw[:y], button: raw[:button])
+            Event.new(:mouse_press, x: raw[:x], y: raw[:y], button: raw[:button], button_name: BUTTON_NAMES[raw[:button]])
           when :button_release
-            Event.new(:mouse_release, x: raw[:x], y: raw[:y], button: raw[:button])
+            Event.new(:mouse_release, x: raw[:x], y: raw[:y], button: raw[:button], button_name: BUTTON_NAMES[raw[:button]])
           when :motion_notify
             Event.new(:mouse_move, x: raw[:x], y: raw[:y])
           when :focus_in

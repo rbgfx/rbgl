@@ -163,6 +163,8 @@ end
 
 Supported portable event types include `:key_press`, `:key_release`, `:mouse_press`, `:mouse_release`, `:mouse_move`, `:scroll`, `:focus`, `:blur`, `:resize`, and `:close`. Mouse coordinates use a top-left origin. Scroll events provide `dx` and `dy`; a positive `dy` scrolls up. On Cocoa, key and mouse events include `modifiers`.
 
+`:mouse_press` and `:mouse_release` provide `button_name`, which is `:left`, `:middle`, `:right`, or `nil` for any other button. `button` is the native number, and differs between backends: the left button is 0 on Cocoa and 1 on X11 and Wayland.
+
 Use `Window#key_down?` for movement that continues while a key is held. All keys count as released when the window loses focus.
 
 ```ruby

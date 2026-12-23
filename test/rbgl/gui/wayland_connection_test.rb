@@ -731,19 +731,21 @@ class WaylandBackendTest < Test::Unit::TestCase
         { type: :key_press, surface_id: 10, key: :escape, keycode: 1, modifiers: { depressed: 1 } },
         { type: :pointer_motion, surface_id: 10, x: 12.5, y: 20.0 },
         { type: :pointer_button_press, surface_id: 10, button: 1, x: 12.5, y: 20.0 },
+        { type: :pointer_button_release, surface_id: 10, button: 3, x: 12.5, y: 20.0 },
         { type: :pointer_axis, surface_id: 10, axis: :vertical, value: -1.0, x: 12.5, y: 20.0 }
       ])
     )
 
     events = backend.poll_events
 
-    assert_equal %i[key_press mouse_move mouse_press mouse_scroll scroll], events.map(&:type)
+    assert_equal %i[key_press mouse_move mouse_press mouse_release mouse_scroll scroll], events.map(&:type)
     assert_equal :escape, events[0].key
     assert_equal({ depressed: 1 }, events[0].modifiers)
     assert_equal 12.5, events[1].x
     assert_equal 1, events[2].button
-    assert_equal(-1.0, events[3].value)
-    assert_equal [0.0, 1.0], [events[4].dx, events[4].dy]
+    assert_equal %i[left right], [events[2].button_name, events[3].button_name]
+    assert_equal(-1.0, events[4].value)
+    assert_equal [0.0, 1.0], [events[5].dx, events[5].dy]
   end
 
   test "poll_events reports focus changes only for its own surface" do

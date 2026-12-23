@@ -13,6 +13,8 @@ module RBGL
       end
 
       class Backend < GUI::Backend
+        BUTTON_NAMES = { 0 => :left, 1 => :right, 2 => :middle }.freeze
+
         def initialize(width, height, title = "RBGL", env: ENV, resizable: false, high_dpi: false, **_options)
           @env = env
           unless METACO_AVAILABLE
@@ -92,9 +94,9 @@ module RBGL
           when :key_release
             Event.new(:key_release, key: normalize_key(raw[:key]), keycode: raw[:key], modifiers: raw[:modifiers] || [])
           when :mouse_press
-            Event.new(:mouse_press, x: raw[:x], y: mouse_y(raw[:y]), button: raw[:button], modifiers: raw[:modifiers] || [])
+            Event.new(:mouse_press, x: raw[:x], y: mouse_y(raw[:y]), button: raw[:button], button_name: BUTTON_NAMES[raw[:button]], modifiers: raw[:modifiers] || [])
           when :mouse_release
-            Event.new(:mouse_release, x: raw[:x], y: mouse_y(raw[:y]), button: raw[:button], modifiers: raw[:modifiers] || [])
+            Event.new(:mouse_release, x: raw[:x], y: mouse_y(raw[:y]), button: raw[:button], button_name: BUTTON_NAMES[raw[:button]], modifiers: raw[:modifiers] || [])
           when :mouse_move
             Event.new(:mouse_move, x: raw[:x], y: mouse_y(raw[:y]), modifiers: raw[:modifiers] || [])
           when :scroll

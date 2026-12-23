@@ -41,6 +41,16 @@ class CocoaBackendTest < Test::Unit::TestCase
     assert_equal :blur, backend.send(:convert_event, type: :blur).type
   end
 
+  test "convert_event names mouse buttons" do
+    backend = RBGL::GUI::Cocoa::Backend.allocate
+    backend.instance_variable_set(:@height, 100)
+    names = %i[mouse_press mouse_release].map do |type|
+      (0..3).map { |button| backend.send(:convert_event, type: type, x: 0, y: 0, button: button).button_name }
+    end
+
+    assert_equal [[:left, :right, :middle, nil]] * 2, names
+  end
+
   test "converts Cocoa bottom-left mouse coordinates to portable top-left coordinates" do
     backend = RBGL::GUI::Cocoa::Backend.allocate
     backend.instance_variable_set(:@height, 100)

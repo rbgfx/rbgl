@@ -173,9 +173,9 @@ module RBGL
           when :pointer_motion
             Event.new(:mouse_move, x: raw[:x], y: raw[:y])
           when :pointer_button_press
-            Event.new(:mouse_press, button: raw[:button], x: raw[:x], y: raw[:y])
+            Event.new(:mouse_press, button: raw[:button], button_name: BUTTON_NAMES[raw[:button]], x: raw[:x], y: raw[:y])
           when :pointer_button_release
-            Event.new(:mouse_release, button: raw[:button], x: raw[:x], y: raw[:y])
+            Event.new(:mouse_release, button: raw[:button], button_name: BUTTON_NAMES[raw[:button]], x: raw[:x], y: raw[:y])
           when :pointer_axis
             Event.new(:mouse_scroll, x: raw[:x], y: raw[:y], axis: raw[:axis], value: raw[:value])
           end
