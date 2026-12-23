@@ -142,6 +142,16 @@ class FramebufferTest < Test::Unit::TestCase
     assert_equal 0.1, @fb.get_depth(5, 5)
   end
 
+  test "write_pixel saturates non-finite color components" do
+    color = Larb::Color.new(Float::INFINITY, -Float::INFINITY, Float::NAN, 1.0)
+
+    %i[none alpha].each do |blend_mode|
+      @fb.clear(color: Larb::Color.white)
+      assert_true @fb.write_pixel(5, 5, color, 0.5, blend_mode: blend_mode)
+      assert_equal [1.0, 0.0, 0.0, 1.0], @fb.get_pixel(5, 5).to_a
+    end
+  end
+
   test "write_pixel can disable depth test" do
     red = Larb::Color.new(1.0, 0.0, 0.0, 1.0)
     blue = Larb::Color.new(0.0, 0.0, 1.0, 1.0)

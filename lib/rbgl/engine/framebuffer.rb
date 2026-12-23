@@ -222,7 +222,10 @@ module RBGL
       end
 
       def color_byte(value)
-        (value * 255).round.clamp(0, 255)
+        return 0 unless value.positive?
+        return 255 if value >= 1
+
+        (value * 255).round
       end
     end
   end

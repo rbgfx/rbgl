@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Saturate non-finite shader colors instead of raising `FloatDomainError`: infinities clamp to the channel limits and NaN becomes 0.
+
 ## 1.0.2 - 2026-09-26
 
 - Reject non-finite vertex components and invalid depth buffer values before rendering.
