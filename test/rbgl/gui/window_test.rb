@@ -168,6 +168,28 @@ class WindowTest < Test::Unit::TestCase
     assert_equal ["pixels", 100, 100], backend.set_pixels_args
   end
 
+  test "set_pixels converts BGRA bytes for the backend" do
+    backend = SpyWindowBackend.new(2, 1)
+    window = RBGL::GUI::Window.new(width: 2, height: 1, backend: backend)
+
+    window.set_pixels([0, 0, 255, 255, 30, 20, 10, 40].pack("C*"), format: :bgra)
+
+    pixels, width, height = backend.set_pixels_args
+    assert_equal [255, 0, 0, 255, 10, 20, 30, 40], pixels.bytes
+    assert_equal [2, 1], [width, height]
+  end
+
+  test "set_pixels rejects short BGRA buffers and unknown formats" do
+    backend = SpyWindowBackend.new(2, 1)
+    window = RBGL::GUI::Window.new(width: 2, height: 1, backend: backend)
+
+    assert_raise(ArgumentError) { window.set_pixels("short", format: :bgra) }
+    error = assert_raise(ArgumentError) { window.set_pixels("\0" * 8, format: :argb) }
+
+    assert_includes error.message, ":argb"
+    assert_nil backend.set_pixels_args
+  end
+
   test "metal_available? delegates to backend" do
     backend = SpyWindowBackend.new(100, 100)
     backend.metal_available_value = true

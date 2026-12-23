@@ -69,8 +69,14 @@ module RBGL
         @render_loop.record_present_result(@backend.present(fb))
       end
 
-      def set_pixels(buffer)
-        @backend.set_pixels(buffer, @width, @height)
+      def set_pixels(buffer, format: :rgba)
+        case format
+        when :rgba then @backend.set_pixels(buffer, @width, @height)
+        when :bgra
+          rgba = Engine::Framebuffer.from_bgra_bytes(@width, @height, buffer).to_rgba_bytes
+          @backend.set_pixels(rgba, @width, @height)
+        else raise ArgumentError, "Unsupported pixel format: #{format.inspect}"
+        end
       end
 
       def metal_available?

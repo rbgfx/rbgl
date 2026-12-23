@@ -104,7 +104,7 @@ while running && !window.should_close?
 
   shader.render(buffer, WIDTH, HEIGHT, { time: time })
 
-  window.set_pixels(buffer)
+  window.set_pixels(buffer, format: :bgra)
 
   events = window.poll_events_raw
   events.each do |e|

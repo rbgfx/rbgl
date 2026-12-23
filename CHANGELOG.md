@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Accept BGRA bytes with `Window#set_pixels(buffer, format: :bgra)`. The RLSL examples use it; they showed red and blue swapped.
 - Add `discard` to fragment shaders.
 - Add `Pipeline#point_size` for drawing points larger than one pixel.
 - Saturate non-finite shader colors instead of raising `FloatDomainError`: infinities clamp to the channel limits and NaN becomes 0.

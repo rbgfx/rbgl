@@ -154,6 +154,14 @@ rgba = "\xFF\x00\x00\xFF" * (window.width * window.height)
 window.set_pixels(rgba)
 ```
 
+Pass `format: :bgra` for BGRA bytes, which is the order that CPU shaders built with [RLSL](https://github.com/rbgfx/rlsl) write:
+
+```ruby
+buffer = "\0".b * (window.width * window.height * 4)
+shader.render(buffer, window.width, window.height, { time: 0.0 })
+window.set_pixels(buffer, format: :bgra)
+```
+
 Metal compute support is an optional Cocoa capability. Check `window.metal_available?` before using `window.native_handle`; other backends return `false` and `nil` through the window facade.
 
 ## Render loop

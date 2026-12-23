@@ -13,6 +13,10 @@ module RBGL
         new(width, height).tap { |framebuffer| framebuffer.send(:load_rgba_bytes, buffer) }
       end
 
+      def self.from_bgra_bytes(width, height, buffer)
+        new(width, height).tap { |framebuffer| framebuffer.send(:load_bgra_bytes, buffer) }
+      end
+
       def initialize(width, height)
         resize(width, height)
       end
@@ -139,6 +143,14 @@ module RBGL
       end
 
       def load_rgba_bytes(buffer)
+        @pixels = validate_pixel_bytes(buffer).unpack("N*").map { |pixel| (pixel >> 8) | ((pixel & 0xFF) << 24) }
+      end
+
+      def load_bgra_bytes(buffer)
+        @pixels = validate_pixel_bytes(buffer).unpack("V*")
+      end
+
+      def validate_pixel_bytes(buffer)
         bytes = String.try_convert(buffer)
         raise ArgumentError, "Pixel buffer must be a String" unless bytes
 
@@ -147,7 +159,7 @@ module RBGL
           raise ArgumentError, "Pixel buffer size mismatch: expected #{expected_size}, got #{bytes.bytesize}"
         end
 
-        @pixels = bytes.unpack("N*").map { |pixel| (pixel >> 8) | ((pixel & 0xFF) << 24) }
+        bytes
       end
 
       # Big-endian ARGB shifted by one byte reads as RGBA with the next pixel's

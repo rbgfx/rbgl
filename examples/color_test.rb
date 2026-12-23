@@ -48,7 +48,7 @@ buffer = "\x00" * (WIDTH * HEIGHT * 4)
 while running && !window.should_close?
   shader.render(buffer, WIDTH, HEIGHT, { time: 0.0 })
 
-  window.set_pixels(buffer)
+  window.set_pixels(buffer, format: :bgra)
 
   events = window.poll_events_raw
   events.each do |e|
