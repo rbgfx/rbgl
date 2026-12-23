@@ -37,6 +37,16 @@ class WindowTest < Test::Unit::TestCase
     assert_equal 150, window.context.height
   end
 
+  test "window settings have no effect on the file backend" do
+    window = RBGL::GUI::Window.new(width: 100, height: 80, backend: :file, output_dir: @tmpdir)
+
+    window.fullscreen = true
+    window.cursor_visible = false
+
+    assert_false window.fullscreen?
+    assert_equal [100, 80], [window.width, window.height]
+  end
+
   test "on registers event handler" do
     window = RBGL::GUI::Window.new(
       width: 100,

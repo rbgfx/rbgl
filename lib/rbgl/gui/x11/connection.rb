@@ -18,8 +18,12 @@ module RBGL
 
         ATOM_NAMES = {
           wm_protocols: "WM_PROTOCOLS",
-          wm_delete_window: "WM_DELETE_WINDOW"
+          wm_delete_window: "WM_DELETE_WINDOW",
+          net_wm_state: "_NET_WM_STATE",
+          net_wm_state_fullscreen: "_NET_WM_STATE_FULLSCREEN"
         }.freeze
+
+        DEFAULT_CURSOR = 0
 
         attr_reader :default_screen, :resource_id_base, :resource_id_mask
         attr_reader :root, :root_depth, :root_visual, :white_pixel, :black_pixel
@@ -71,6 +75,36 @@ module RBGL
 
         def enable_wm_delete_window(window)
           change_property(window, :wm_protocols, :atom, [wm_delete_window_atom], format: 32)
+        end
+
+        # Only the window manager can change the state of a mapped window, so ask it with a message to the root window.
+        def request_fullscreen(window, enabled)
+          data = request_encoder.client_message_data(
+            @root,
+            window,
+            atom(:net_wm_state),
+            [enabled ? 1 : 0, atom(:net_wm_state_fullscreen), 0, 1, 0]
+          )
+          send_request(25, data)
+        end
+
+        def fullscreen?(window)
+          get_atoms(window, :net_wm_state).include?(atom(:net_wm_state_fullscreen))
+        end
+
+        def create_blank_cursor(window)
+          pixmap, gc, cursor = Array.new(3) { generate_id }
+          send_request(53, [pixmap, window, 1, 1].pack("VVvv"), 1)
+          create_gc(gc, pixmap)
+          send_request(70, [pixmap, gc, 0, 0, 1, 1].pack("VVs<s<vv"))
+          send_request(93, [cursor, pixmap, pixmap, *Array.new(8, 0)].pack("VVVv8"))
+          send_request(60, [gc].pack("V"))
+          send_request(54, [pixmap].pack("V"))
+          cursor
+        end
+
+        def define_cursor(window, cursor)
+          send_request(2, [window, 0x4000, cursor].pack("VVV"))
         end
 
         def key_for_keycode(keycode)
@@ -154,6 +188,14 @@ module RBGL
             format: format
           )
           send_request(18, request, mode_val)
+        end
+
+        def get_atoms(window, property)
+          sequence = send_request(20, [window, atom(property), atom(:atom), 0, 64].pack("V5"))
+          flush
+
+          reply = read_reply(sequence)
+          reply.byteslice(32, reply.byteslice(16, 4).unpack1("V") * 4).unpack("V*")
         end
 
         def intern_atom(name, only_if_exists: false)

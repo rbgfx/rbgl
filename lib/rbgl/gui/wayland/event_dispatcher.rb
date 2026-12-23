@@ -6,6 +6,8 @@ module RBGL
   module GUI
     module Wayland
       class EventDispatcher
+        FULLSCREEN_STATE = 2
+
         def initialize(connection, codec:)
           @connection = connection
           @codec = codec
@@ -107,8 +109,8 @@ module RBGL
         def handle_pointer_event(pointer, opcode, payload)
           case opcode
           when 0
-            _serial, surface_id, x, y = payload.unpack("VVl<l<")
-            pointer.focus(surface_id)
+            serial, surface_id, x, y = payload.unpack("VVl<l<")
+            pointer.focus(surface_id, serial)
             queue_pointer_motion(pointer, x, y)
           when 1
             pointer.blur
@@ -150,12 +152,13 @@ module RBGL
         def handle_xdg_toplevel_event(object_id, opcode, payload)
           case opcode
           when 0
-            width, height = payload[0, 8].unpack("l<l<")
+            width, height, _length, *states = payload.unpack("l<l<VV*")
             @connection.queue_event(
               type: :xdg_toplevel_configure,
               object_id: object_id,
               width: width,
-              height: height
+              height: height,
+              fullscreen: states.include?(FULLSCREEN_STATE)
             )
           when 1
             @connection.queue_event(type: :xdg_toplevel_close, object_id: object_id)

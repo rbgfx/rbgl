@@ -103,6 +103,25 @@ module RBGL
           true
         end
 
+        def fullscreen=(value)
+          return unless @window
+
+          @display.request_fullscreen(@window[:id], value)
+          @display.flush
+        end
+
+        def fullscreen?
+          !@window.nil? && @display.fullscreen?(@window[:id])
+        end
+
+        def cursor_visible=(value)
+          return unless @window
+
+          cursor = value ? Connection::DEFAULT_CURSOR : (@blank_cursor ||= @display.create_blank_cursor(@window[:id]))
+          @display.define_cursor(@window[:id], cursor)
+          @display.flush
+        end
+
         def poll_events
           events = []
 

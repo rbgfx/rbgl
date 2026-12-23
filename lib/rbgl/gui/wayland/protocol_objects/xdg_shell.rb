@@ -51,6 +51,14 @@ module RBGL
           send_request(2, Arguments.string(title))
         end
 
+        def set_fullscreen
+          send_request(11, Arguments.object(0))
+        end
+
+        def unset_fullscreen
+          send_request(12)
+        end
+
         def destroy
           send_request(0)
         end

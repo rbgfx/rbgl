@@ -45,6 +45,17 @@ module RBGL
         raise NotImplementedError
       end
 
+      # Backends without a screen of their own ignore these settings.
+      def fullscreen=(_value)
+      end
+
+      def fullscreen?
+        false
+      end
+
+      def cursor_visible=(_value)
+      end
+
       def set_pixels(buffer, width, height)
         bytes = validate_rgba_buffer(buffer, width, height)
         present(Engine::Framebuffer.from_rgba_bytes(width, height, bytes))

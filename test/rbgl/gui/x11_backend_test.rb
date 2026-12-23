@@ -111,6 +111,33 @@ class X11ConnectionTest < Test::Unit::TestCase
     assert_equal [[15, :wm_protocols, :atom, [77], :replace, 32]], calls
   end
 
+  test "request_fullscreen asks the window manager through the root window" do
+    socket = FakeSocket.new
+    connection = build_connection(socket: socket)
+    connection.instance_variable_set(:@root, 0x100)
+    connection.define_singleton_method(:atom) { |name| { net_wm_state: 300, net_wm_state_fullscreen: 301 }.fetch(name) }
+
+    connection.request_fullscreen(10, true)
+    connection.request_fullscreen(10, false)
+
+    messages = socket.writes.map { |packet| packet.unpack("CCvVVCCvVVV5") }
+    assert_equal(
+      [1, 0].map { |action| [25, 0, 11, 0x100, 0x180000, 33, 32, 0, 10, 300, action, 301, 0, 1, 0] },
+      messages
+    )
+  end
+
+  test "fullscreen reads the state that the window manager set" do
+    states = [[], [300], [299, 301]].map do |atoms|
+      reply = [1, 32, 1, atoms.length, 4, 0, atoms.length].pack("CCvVVVV").ljust(32, "\x00") + atoms.pack("V*")
+      connection = build_connection(socket: FakeSocket.new(reply))
+      connection.define_singleton_method(:atom) { |name| { net_wm_state: 298, net_wm_state_fullscreen: 301, atom: 4 }.fetch(name) }
+      connection.fullscreen?(10)
+    end
+
+    assert_equal [false, false, true], states
+  end
+
   test "generate_id increments from resource base" do
     connection = build_connection
     connection.instance_variable_set(:@resource_id_base, 0x1000)
@@ -1043,6 +1070,20 @@ class X11BackendTest < Test::Unit::TestCase
 
     assert_equal [101], display.wm_delete_window_calls
     assert_equal [[202, 101]], display.create_gc_calls
+  end
+
+  test "cursor_visible switches between one blank cursor and the default" do
+    display = FakeDisplay.new
+    cursors = []
+    display.define_singleton_method(:create_blank_cursor) { |_window| generate_id }
+    display.define_singleton_method(:define_cursor) { |window, cursor| cursors << [window, cursor] }
+    backend = RBGL::GUI::X11::Backend.allocate
+    backend.instance_variable_set(:@display, display)
+    backend.instance_variable_set(:@window, { id: 9, gc: 12 })
+
+    [false, true, false].each { |value| backend.cursor_visible = value }
+
+    assert_equal [[9, 101], [9, 0], [9, 101]], cursors
   end
 
   test "present uploads framebuffer bytes to X11" do

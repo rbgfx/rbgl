@@ -9,6 +9,16 @@ module RBGL
 
         attr_reader :keyboard, :pointer
 
+        def initialize(...)
+          super
+          @cursor_visible = true
+        end
+
+        def cursor_visible=(value)
+          @cursor_visible = value
+          @pointer&.cursor_visible = value
+        end
+
         def handle_capabilities(capabilities)
           update_pointer(capabilities & POINTER_CAPABILITY != 0)
           update_keyboard(capabilities & KEYBOARD_CAPABILITY != 0)
@@ -41,7 +51,9 @@ module RBGL
         def create_pointer
           object_id = @connection.allocate_id
           send_request(0, Arguments.new_id(object_id))
-          @connection.register_object(Pointer.new(@connection, object_id, version: @version))
+          pointer = Pointer.new(@connection, object_id, version: @version)
+          pointer.cursor_visible = @cursor_visible
+          @connection.register_object(pointer)
         end
 
         def create_keyboard
@@ -93,8 +105,22 @@ module RBGL
       class Pointer < WaylandObject
         attr_reader :focused_surface_id, :x, :y
 
-        def focus(surface_id)
+        def initialize(...)
+          super
+          @cursor_visible = true
+        end
+
+        def focus(surface_id, serial = nil)
           @focused_surface_id = surface_id
+          @enter_serial = serial
+          hide_cursor unless @cursor_visible
+        end
+
+        def cursor_visible=(value)
+          return if @cursor_visible == value
+
+          @cursor_visible = value
+          value ? show_cursor : hide_cursor
         end
 
         def blur
@@ -107,7 +133,44 @@ module RBGL
         end
 
         def destroy
+          @cursor_shape&.destroy
           release(1, since: 3)
+        end
+
+        private
+
+        def hide_cursor
+          return unless @focused_surface_id
+
+          send_request(0, Arguments.uint(@enter_serial), Arguments.object(0), Arguments.int(0), Arguments.int(0))
+        end
+
+        # Without the cursor shape protocol, the compositor shows its cursor again when the pointer leaves the window.
+        def show_cursor
+          return unless @focused_surface_id && @connection.cursor_shape_manager
+
+          @cursor_shape ||= @connection.cursor_shape_manager.get_pointer(self)
+          @cursor_shape.set_default(@enter_serial)
+        end
+      end
+
+      class CursorShapeManager < WaylandObject
+        def get_pointer(pointer)
+          object_id = @connection.allocate_id
+          send_request(1, Arguments.new_id(object_id), Arguments.object(pointer))
+          @connection.register_object(CursorShapeDevice.new(@connection, object_id))
+        end
+      end
+
+      class CursorShapeDevice < WaylandObject
+        DEFAULT_SHAPE = 1
+
+        def set_default(serial)
+          send_request(1, Arguments.uint(serial), Arguments.uint(DEFAULT_SHAPE))
+        end
+
+        def destroy
+          release(0)
         end
       end
     end

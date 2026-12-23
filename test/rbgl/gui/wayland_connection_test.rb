@@ -139,6 +139,40 @@ class WaylandProtocolObjectsTest < Test::Unit::TestCase
     assert_equal [32, 0, []], connection.requests[-1]
   end
 
+  test "a hidden cursor stays hidden each time the pointer enters" do
+    connection = RecordingConnection.new([31])
+    connection.define_singleton_method(:cursor_shape_manager) { nil }
+    seat = RBGL::GUI::Wayland::Seat.new(connection, 30, version: 5)
+    seat.cursor_visible = false
+    seat.handle_capabilities(1)
+
+    seat.pointer.focus(10, 7)
+    seat.pointer.blur
+    seat.pointer.focus(10, 8)
+    seat.cursor_visible = true
+    seat.pointer.focus(10, 9)
+
+    hide = ->(serial) { [31, 0, [[:uint, serial], [:object, 0], [:int, 0], [:int, 0]]] }
+    assert_equal [hide.call(7), hide.call(8)], connection.requests.drop(1)
+  end
+
+  test "showing the cursor again selects the default shape" do
+    connection = RecordingConnection.new([31, 32])
+    manager = RBGL::GUI::Wayland::CursorShapeManager.new(connection, 40)
+    connection.define_singleton_method(:cursor_shape_manager) { manager }
+    seat = RBGL::GUI::Wayland::Seat.new(connection, 30, version: 5)
+    seat.handle_capabilities(1)
+    seat.pointer.focus(10, 7)
+
+    2.times do
+      seat.cursor_visible = false
+      seat.cursor_visible = true
+    end
+
+    shape = [32, 1, [[:uint, 7], [:uint, 1]]]
+    assert_equal [[40, 1, [[:new_id, 32], [:object, 31]]], shape, shape], connection.requests.reject { |id, _, _| [30, 31].include?(id) }
+  end
+
   test "seat input objects only send release requests when supported" do
     connection = RecordingConnection.new([41, 42])
     seat = RBGL::GUI::Wayland::Seat.new(connection, 40, version: 2)
@@ -317,8 +351,18 @@ class WaylandConnectionTest < Test::Unit::TestCase
     connection.send(:handle_event, 12, 0, [640, 480].pack("l<l<"))
 
     assert_equal [
-      { type: :xdg_toplevel_configure, object_id: 12, width: 640, height: 480 }
+      { type: :xdg_toplevel_configure, object_id: 12, width: 640, height: 480, fullscreen: false }
     ], connection.instance_variable_get(:@pending_events)
+  end
+
+  test "handle_event reports the full screen state of a toplevel" do
+    connection = RBGL::GUI::Wayland::Connection.allocate
+    connection.instance_variable_set(:@objects, { 12 => RBGL::GUI::Wayland::XdgToplevel.allocate })
+    connection.instance_variable_set(:@pending_events, [])
+
+    connection.send(:handle_event, 12, 0, [1920, 1080, 8, 4, 2].pack("l<l<V3"))
+
+    assert_true connection.instance_variable_get(:@pending_events).first[:fullscreen]
   end
 
   test "handle_event releases wl_buffer objects" do
@@ -511,7 +555,7 @@ class WaylandConnectionTest < Test::Unit::TestCase
     connection.pump_events(timeout: 0.01)
 
     assert_equal [
-      { type: :xdg_toplevel_configure, object_id: 12, width: 320, height: 200 }
+      { type: :xdg_toplevel_configure, object_id: 12, width: 320, height: 200, fullscreen: false }
     ], connection.dispatch_pending
   ensure
     sender&.close
@@ -697,6 +741,34 @@ class WaylandBackendTest < Test::Unit::TestCase
 
     assert_equal [:resize, :close], events.map(&:type)
     assert_true backend.should_close?
+  end
+
+  test "full screen follows the compositor and restores the window size" do
+    toplevel = FakeObject.new(33)
+    requests = []
+    toplevel.define_singleton_method(:set_fullscreen) { requests << :set }
+    toplevel.define_singleton_method(:unset_fullscreen) { requests << :unset }
+    configure = ->(width, height, fullscreen) { { type: :xdg_toplevel_configure, object_id: 33, width:, height:, fullscreen: } }
+    events = []
+    connection = FakeConnection.new(events)
+    connection.define_singleton_method(:flush) {}
+    backend = RBGL::GUI::Wayland::Backend.allocate
+    window = { toplevel: toplevel, width: 100, height: 80, should_close: false }
+    backend.instance_variable_set(:@window, window)
+    backend.instance_variable_set(:@connection, connection)
+
+    backend.fullscreen = true
+    assert_false backend.fullscreen?
+    events.replace([configure.call(1920, 1080, true), configure.call(1920, 1080, true)])
+    assert_equal [[1920, 1080]] * 2, backend.poll_events.map { |event| [event.width, event.height] }
+    assert_true backend.fullscreen?
+    window.update(width: 1920, height: 1080)
+
+    backend.fullscreen = false
+    events.replace([configure.call(0, 0, false), configure.call(0, 0, false)])
+    assert_equal [[100, 80]], backend.poll_events.map { |event| [event.width, event.height] }
+    assert_false backend.fullscreen?
+    assert_equal %i[set unset], requests
   end
 
   test "configure leaves buffer dimensions unchanged until resize" do

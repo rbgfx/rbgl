@@ -88,6 +88,37 @@ class CocoaBackendTest < Test::Unit::TestCase
     events.each { |event, key| assert_equal key, event.key }
   end
 
+  test "full screen and cursor settings reach metaco and refresh the framebuffer size" do
+    calls = []
+    metaco = Module.new
+    metaco.define_singleton_method(:window_set_fullscreen) { |_handle, value| calls << [:fullscreen, value] }
+    metaco.define_singleton_method(:window_fullscreen?) { |_handle| calls.include?([:fullscreen, true]) }
+    metaco.define_singleton_method(:window_set_cursor_visible) { |_handle, value| calls << [:cursor, value] }
+    metaco.define_singleton_method(:framebuffer_size) { |_handle| [4, 2] }
+    metaco.define_singleton_method(:set_pixels) { |_handle, bytes, width, height| calls << [bytes.bytesize, width, height] }
+    metaco.define_singleton_method(:present) { |_handle| nil }
+
+    with_metaco(metaco) do |backend|
+      backend.cursor_visible = false
+      assert_false backend.fullscreen?
+      backend.fullscreen = true
+      assert_true backend.fullscreen?
+      backend.set_pixels("\0" * 8, 2, 1)
+    end
+
+    assert_equal [[:cursor, false], [:fullscreen, true], [32, 4, 2]], calls
+  end
+
+  test "an older metaco reports the missing window settings" do
+    with_metaco(Module.new) do |backend|
+      assert_false backend.fullscreen?
+      errors = [-> { backend.fullscreen = true }, -> { backend.cursor_visible = false }].map do |setting|
+        assert_raise(RBGL::GUI::BackendUnavailable, &setting).message
+      end
+      assert_equal ["Full screen", "Hiding the cursor"].map { |name| "#{name} requires a metaco version newer than 0.3.0" }, errors
+    end
+  end
+
   test "pixels scale to the framebuffer size with nearest sampling" do
     backend = RBGL::GUI::Cocoa::Backend.allocate
     a, b, c, d = %w[aaaa bbbb cccc dddd]
@@ -99,5 +130,19 @@ class CocoaBackendTest < Test::Unit::TestCase
 
   test "key mapper preserves unknown Cocoa key codes" do
     assert_equal 999, RBGL::GUI::Cocoa::KeyMapper.key(999)
+  end
+
+  private
+
+  def with_metaco(replacement)
+    original = Object.const_get(:Metaco) if Object.const_defined?(:Metaco)
+    Object.send(:remove_const, :Metaco) if original
+    Object.const_set(:Metaco, replacement)
+    backend = RBGL::GUI::Cocoa::Backend.allocate
+    backend.instance_variable_set(:@handle, Object.new)
+    yield backend
+  ensure
+    Object.send(:remove_const, :Metaco)
+    Object.const_set(:Metaco, original) if original
   end
 end

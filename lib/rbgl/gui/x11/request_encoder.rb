@@ -12,6 +12,8 @@ module RBGL
           button_release: 0x0008,
           pointer_motion: 0x0040,
           structure_notify: 0x020000,
+          substructure_notify: 0x080000,
+          substructure_redirect: 0x100000,
           focus_change: 0x200000
         }.freeze
 
@@ -100,6 +102,11 @@ module RBGL
                     pad_to_4(data_bytes)
 
           [PROPERTY_MODES.fetch(mode), request]
+        end
+
+        def client_message_data(destination, window, message_type, values)
+          event_mask = EVENT_MASKS.fetch_values(:substructure_notify, :substructure_redirect).sum
+          [destination, event_mask, 33, 32, 0, window, message_type, *values].pack("VVCCvVVV5")
         end
 
         def intern_atom_data(name)

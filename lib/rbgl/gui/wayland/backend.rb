@@ -106,6 +106,24 @@ module RBGL
           @retired_buffers.reject! { |buffer| buffer.respond_to?(:destroyed?) && buffer.destroyed? }
         end
 
+        def fullscreen=(value)
+          return unless @window
+
+          value ? @window[:toplevel].set_fullscreen : @window[:toplevel].unset_fullscreen
+          @connection.flush
+        end
+
+        def fullscreen?
+          !@window.nil? && !!@window[:fullscreen]
+        end
+
+        def cursor_visible=(value)
+          return unless @window && @connection.seat
+
+          @connection.seat.cursor_visible = value ? true : false
+          @connection.flush
+        end
+
         def should_close?
           @window.nil? || @window[:should_close]
         end
@@ -161,11 +179,7 @@ module RBGL
             window[:should_close] = true
             Event.new(:close)
           when :xdg_toplevel_configure
-            width = raw[:width]
-            height = raw[:height]
-            return nil unless width.positive? && height.positive?
-
-            Event.new(:resize, width: width, height: height)
+            configure_event(window, raw)
           when :key_press, :key_release
             Event.new(raw[:type], key: raw[:key], keycode: raw[:keycode], modifiers: raw[:modifiers])
           when :focus, :blur
@@ -179,6 +193,20 @@ module RBGL
           when :pointer_axis
             Event.new(:mouse_scroll, x: raw[:x], y: raw[:y], axis: raw[:axis], value: raw[:value])
           end
+        end
+
+        # The compositor sends a zero size when the window may choose its own, as after full screen.
+        def configure_event(window, raw)
+          width, height = raw.values_at(:width, :height)
+          if raw[:fullscreen] && !window[:fullscreen]
+            window[:windowed_size] = window.values_at(:width, :height)
+          elsif window[:fullscreen] && !raw[:fullscreen] && !(width.positive? && height.positive?)
+            width, height = window[:windowed_size]
+          end
+          window[:fullscreen] = raw[:fullscreen]
+          return unless width.positive? && height.positive?
+
+          Event.new(:resize, width: width, height: height)
         end
 
         # Wayland axis values grow as the view moves; Cocoa deltas grow as the content does.

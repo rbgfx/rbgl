@@ -89,6 +89,20 @@ module RBGL
         @backend.native_handle if @backend.respond_to?(:native_handle)
       end
 
+      # Covers the whole screen, or restores the window. A :resize event reports the new size.
+      def fullscreen=(value)
+        @backend.fullscreen = value
+      end
+
+      def fullscreen?
+        @backend.fullscreen?
+      end
+
+      # Shows or hides the mouse cursor over the window.
+      def cursor_visible=(value)
+        @backend.cursor_visible = value
+      end
+
       def should_close?
         @backend.should_close?
       end

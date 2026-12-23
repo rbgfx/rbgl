@@ -10,7 +10,8 @@ module RBGL
           "wl_compositor" => [:compositor, Compositor, 4],
           "wl_shm" => [:shm, Shm, 1],
           "xdg_wm_base" => [:xdg_wm_base, XdgWmBase, 2],
-          "wl_seat" => [:seat, Seat, 5]
+          "wl_seat" => [:seat, Seat, 5],
+          "wp_cursor_shape_manager_v1" => [:cursor_shape_manager, CursorShapeManager, 1]
         }.freeze
         REQUIRED_INTERFACES = %w[wl_compositor wl_shm xdg_wm_base].freeze
 

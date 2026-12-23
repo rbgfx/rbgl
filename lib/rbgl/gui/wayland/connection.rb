@@ -15,7 +15,7 @@ module RBGL
         ROUNDTRIP_POLL_INTERVAL = 0.01
         READ_CHUNK_SIZE = 16_384
 
-        attr_reader :compositor, :shm, :xdg_wm_base, :seat, :registry, :globals
+        attr_reader :compositor, :shm, :xdg_wm_base, :seat, :cursor_shape_manager, :registry, :globals
 
         def initialize(env: ENV, socket_path: nil, roundtrip_timeout: DEFAULT_ROUNDTRIP_TIMEOUT)
           @env = env
@@ -259,6 +259,7 @@ module RBGL
           @shm = bound[:shm]
           @xdg_wm_base = bound[:xdg_wm_base]
           @seat = bound[:seat]
+          @cursor_shape_manager = bound[:cursor_shape_manager]
           flush
           roundtrip
         end

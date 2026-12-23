@@ -73,6 +73,27 @@ module RBGL
           @framebuffer_width, @framebuffer_height = Metaco.framebuffer_size(@handle)
         end
 
+        def fullscreen=(value)
+          return unless @handle
+
+          require_metaco_method(:window_set_fullscreen, "Full screen")
+          Metaco.window_set_fullscreen(@handle, value)
+          @framebuffer_width, @framebuffer_height = Metaco.framebuffer_size(@handle)
+        end
+
+        def fullscreen?
+          return false unless @handle && Metaco.respond_to?(:window_fullscreen?)
+
+          Metaco.window_fullscreen?(@handle)
+        end
+
+        def cursor_visible=(value)
+          return unless @handle
+
+          require_metaco_method(:window_set_cursor_visible, "Hiding the cursor")
+          Metaco.window_set_cursor_visible(@handle, value)
+        end
+
         def metal_available?
           return false unless @handle
 
@@ -84,6 +105,12 @@ module RBGL
         end
 
         private
+
+        def require_metaco_method(name, feature)
+          return if Metaco.respond_to?(name)
+
+          raise BackendUnavailable, "#{feature} requires a metaco version newer than 0.3.0"
+        end
 
         def convert_event(raw)
           type = raw[:type]

@@ -200,6 +200,23 @@ end
 `Window#poll_events_raw` returns these normalized events as hashes when a manual loop is more convenient. Resize events
 update the window, context, and backend dimensions without invoking registered event handlers.
 
+## Full screen and cursor
+
+Set `Window#fullscreen=` to cover the whole screen or to restore the window, and `Window#cursor_visible=` to hide the mouse cursor over the window:
+
+```ruby
+window.cursor_visible = false
+window.on(:key_press) do |event|
+  window.fullscreen = !window.fullscreen? if event.key == :f
+end
+```
+
+The switch sends a `:resize` event, and the framebuffer grows to the size of the screen, which takes longer to render. On Wayland and X11 the compositor or window manager applies the switch, so `fullscreen?` changes a moment later, or not at all if it refuses.
+
+- Cocoa requires a metaco version newer than 0.3.0. The setters raise `RBGL::GUI::BackendUnavailable` with an older one.
+- On Wayland, a cursor that you show again appears at once only if the compositor supports the `cursor-shape-v1` protocol. Otherwise it may stay hidden until the pointer leaves the window.
+- The file backend and other backends without a screen ignore both settings, and `fullscreen?` stays `false`.
+
 ## Raw RGBA pixels
 
 `Window#set_pixels` accepts exactly `width * height * 4` bytes in RGBA order and works with Cocoa, Wayland, X11, and the file backend:
