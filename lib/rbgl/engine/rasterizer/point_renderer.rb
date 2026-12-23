@@ -17,6 +17,7 @@ module RBGL
           depth = point.z
           x_offsets, y_offsets = @point_pixel_offsets.call(state[:size])
           frag_output = fragment_shader.process(vertex, uniforms)
+          return unless frag_output
 
           y_offsets.each do |dy|
             x_offsets.each do |dx|

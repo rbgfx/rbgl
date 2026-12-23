@@ -385,6 +385,40 @@ class ContextTest < Test::Unit::TestCase
     end
   end
 
+  test "discarded fragments leave color and depth untouched" do
+    pipeline = RBGL::Engine::Pipeline.create do
+      vertex { |input, _uniforms, output| output.position = input.position }
+      fragment do |_input, uniforms, output|
+        output.color = Larb::Color.red
+        begin
+          discard if uniforms.hidden
+        rescue StandardError
+          flunk "discard must not be rescuable"
+        end
+      end
+    end
+    pipeline.cull_mode = :none
+    @ctx.bind_pipeline(pipeline)
+    @ctx.bind_vertex_buffer(
+      RBGL::Engine::VertexBuffer.from_array(
+        RBGL::Engine::VertexLayout.position_only,
+        [[-0.5, -0.5], [0.5, -0.5], [0.0, 0.5]].map { |x, y| { position: Larb::Vec3.new(x, y, 0.0) } }
+      )
+    )
+
+    { triangles: 3, lines: 2, points: 1 }.each do |mode, count|
+      @ctx.clear
+      @ctx.set_uniform(:hidden, true)
+      @ctx.draw_arrays(mode, 0, count)
+      assert_equal 0, colored_pixel_count, mode.to_s
+      assert_true @ctx.framebuffer.depth_buffer.all?(Float::INFINITY), mode.to_s
+
+      @ctx.set_uniform(:hidden, false)
+      @ctx.draw_arrays(mode, 0, count)
+      assert_operator colored_pixel_count, :>, 0, mode.to_s
+    end
+  end
+
   private
 
   def setup_triangle

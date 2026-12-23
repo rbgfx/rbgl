@@ -75,6 +75,8 @@ module RBGL
 
         def shade_fragment(x, y, depth, attributes, fragment_shader, uniforms, state, fragment_output)
           frag_output = fragment_shader.process(attributes, uniforms, output: fragment_output)
+          return unless frag_output
+
           @framebuffer.write_pixel(
             x, y, frag_output[:color], depth,
             depth_test: state[:depth_test],

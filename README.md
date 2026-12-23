@@ -100,6 +100,18 @@ window = RBGL::GUI::Window.new(
 
 `:auto` chooses Cocoa on macOS and prefers Wayland before X11 on Linux. You can select `:cocoa`, `:wayland`, or `:x11` explicitly.
 
+## Fragment discard
+
+Call `discard` in a fragment stage to drop the fragment. Neither color nor depth is written, so cut-out sprites work without sorting:
+
+```ruby
+fragment do |input, uniforms, output|
+  texel = texture(uniforms.sprite, input.uv)
+  discard if texel.a < 0.5
+  output.color = texel
+end
+```
+
 ## Events
 
 Register portable event handlers with `Window#on`. Keyboard events use symbols on every native backend.

@@ -96,10 +96,12 @@ module RBGL
                     interpolation_plan, corrected_w0, corrected_w1, corrected_w2, result: attributes
                   )
                   shaded = fragment_shader.process(attributes, uniforms, output: fragment_output)
-                  @framebuffer.write_pixel(
-                    pixel_x, pixel_y, shaded[:color], depth,
-                    depth_test: depth_test, depth_write: depth_write, blend_mode: blend_mode
-                  )
+                  if shaded
+                    @framebuffer.write_pixel(
+                      pixel_x, pixel_y, shaded[:color], depth,
+                      depth_test: depth_test, depth_write: depth_write, blend_mode: blend_mode
+                    )
+                  end
                 end
               elsif entered
                 break

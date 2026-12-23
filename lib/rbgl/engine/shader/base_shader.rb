@@ -5,16 +5,25 @@ module RBGL
     class BaseShader
       include ShaderBuiltins
 
+      # Not a StandardError, so a shader's own rescue cannot swallow it.
+      class Discard < Exception # rubocop:disable Lint/InheritException
+      end
+      NO_BACKTRACE = [].freeze
+      private_constant :Discard, :NO_BACKTRACE
+
       def initialize(&block)
         @process_block = block
       end
 
+      # Returns nil when a fragment shader discards the fragment.
       def process(input, uniforms, output: nil)
         output ||= ShaderIO.new
         output.clear
 
         instance_exec(input, uniforms, output, &@process_block)
         finalize_output(output)
+      rescue Discard
+        nil
       end
 
       def self.create(&block)
@@ -39,6 +48,10 @@ module RBGL
     end
 
     class FragmentShader < BaseShader
+      def discard
+        raise Discard, "discard", NO_BACKTRACE
+      end
+
       private
 
       def finalize_output(output)
