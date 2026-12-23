@@ -17,6 +17,10 @@ module RBGLCLI
     parser = OptionParser.new do |parser|
       parser.banner = "Usage: rbgl <command>\n\nCommands:\n  doctor [--json]\n"
       parser.on("--json", "Output JSON") { options[:json] = true }
+      parser.on("--version", "Show the version") do
+        stdout.puts RBGL::VERSION
+        return 0
+      end
       parser.on("-h", "--help", "Show this help") do
         stdout.puts parser
         return 0
@@ -32,7 +36,7 @@ module RBGLCLI
     end
 
     RBGL::CLI::Doctor.new(json: options[:json], io: stdout).run
-  rescue OptionParser::InvalidOption, OptionParser::MissingArgument => error
+  rescue OptionParser::ParseError => error
     stderr.puts error.message
     stderr.puts parser
     1
