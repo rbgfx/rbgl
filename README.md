@@ -110,6 +110,27 @@ context.bind_pipeline(pipeline)
 context.draw_arrays(:points, 0, particles.vertex_count)
 ```
 
+## Textures
+
+Load a PNG with `Texture.from_png` and pass it as a uniform:
+
+```ruby
+sprite = Texture.from_png("sprite.png")
+sprite.wrap_s = :clamp
+sprite.filter_mag = :nearest
+context.set_uniform(:sprite, sprite)
+```
+
+Sample it with `texture` in a fragment stage. `(0, 0)` is the top-left corner of the image.
+
+```ruby
+fragment do |input, uniforms, output|
+  output.color = texture(uniforms.sprite, input.uv)
+end
+```
+
+`Texture.from_png` requires the `tessel` gem. `Texture.from_ppm` reads PPM files, and `Texture.from_rgba_bytes(width, height, bytes)` takes top-down RGBA bytes from any other source.
+
 ## Fragment discard
 
 Call `discard` in a fragment stage to drop the fragment. Neither color nor depth is written, so cut-out sprites work without sorting:

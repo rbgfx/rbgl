@@ -270,6 +270,40 @@ class TextureTest < Test::Unit::TestCase
     assert_equal :linear, RBGL::Engine::Texture::FILTER_LINEAR
   end
 
+  test "from_rgba_bytes keeps top-down order and alpha" do
+    tex = RBGL::Engine::Texture.from_rgba_bytes(1, 2, [255, 0, 51, 255, 0, 102, 0, 0].pack("C*"))
+
+    assert_equal [1.0, 0.0, 0.2, 1.0], tex.get_pixel(0, 0).to_a.map { |value| value.round(6) }
+    assert_equal [0.0, 0.4, 0.0, 0.0], tex.get_pixel(0, 1).to_a.map { |value| value.round(6) }
+  end
+
+  test "from_rgba_bytes rejects buffers that do not match the dimensions" do
+    assert_raise(ArgumentError) { RBGL::Engine::Texture.from_rgba_bytes(1, 1, [255, 0, 0, 255]) }
+    assert_raise(ArgumentError) { RBGL::Engine::Texture.from_rgba_bytes(1, 1, "\0" * 5) }
+    assert_raise(ArgumentError) { RBGL::Engine::Texture.from_rgba_bytes(2, 1, "\0" * 4) }
+    assert_raise(ArgumentError) { RBGL::Engine::Texture.from_rgba_bytes(0, 1, "") }
+  end
+
+  test "from_png loads PNG file" do
+    begin
+      require "tessel"
+    rescue LoadError
+      omit("tessel gem is not installed")
+    end
+
+    Dir.mktmpdir do |tmpdir|
+      png_file = File.join(tmpdir, "test.png")
+      pixels = [255, 0, 0, 255, 0, 0, 255, 128].pack("C*")
+      Tessel::Image.from_rgba(2, 1, pixels).write(png_file)
+
+      tex = RBGL::Engine::Texture.from_png(png_file)
+
+      assert_equal [2, 1], [tex.width, tex.height]
+      assert_equal [1.0, 0.0, 0.0, 1.0], tex.get_pixel(0, 0).to_a
+      assert_in_delta 128 / 255.0, tex.get_pixel(1, 0).a, 0.0001
+    end
+  end
+
   test "from_ppm loads PPM file" do
     Dir.mktmpdir do |tmpdir|
       ppm_file = File.join(tmpdir, "test.ppm")

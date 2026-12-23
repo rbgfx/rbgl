@@ -95,6 +95,32 @@ module RBGL
         new(width, height, colors_from_ppm_samples(samples, max_val))
       end
 
+      def self.from_png(filename)
+        begin
+          require "tessel"
+        rescue LoadError
+          raise ArgumentError, "Texture.from_png requires the tessel gem"
+        end
+
+        image = Tessel.read(filename)
+        from_rgba_bytes(image.width, image.height, image.to_rgba_bytes)
+      end
+
+      def self.from_rgba_bytes(width, height, bytes)
+        buffer = String.try_convert(bytes)
+        raise ArgumentError, "Texture bytes must be a String" unless buffer
+        unless (buffer.bytesize % 4).zero?
+          raise ArgumentError, "RGBA texture bytes must have 4 bytes per pixel"
+        end
+
+        colors = Hash.new do |cache, pixel|
+          cache[pixel] = ImmutableColor.new(
+            (pixel >> 24) / 255.0, ((pixel >> 16) & 0xFF) / 255.0, ((pixel >> 8) & 0xFF) / 255.0, (pixel & 0xFF) / 255.0
+          ).freeze
+        end
+        new(width, height, buffer.unpack("N*").map { |pixel| colors[pixel] })
+      end
+
       def self.checker(width, height, size, color1 = Larb::Color.white, color2 = Larb::Color.black)
         data = Array.new(width * height)
         height.times do |y|
