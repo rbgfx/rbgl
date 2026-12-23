@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add `Window#key_down?` for held keys.
+- Emit `:focus` and `:blur` on Wayland and X11.
 - Add `Texture.from_png` and `Texture.from_rgba_bytes`.
 - Accept BGRA bytes with `Window#set_pixels(buffer, format: :bgra)`. The RLSL examples use it; they showed red and blue swapped.
 - Add `discard` to fragment shaders.

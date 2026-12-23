@@ -669,6 +669,8 @@ class X11ConnectionTest < Test::Unit::TestCase
       [[4, 1], ->(data) { data[1, 1] = [1].pack("C"); data[24, 4] = [10, 20].pack("ss") }, { type: :button_press, x: 10, y: 20, button: 1 }],
       [[5, 2], ->(data) { data[1, 1] = [2].pack("C"); data[24, 4] = [11, 21].pack("ss") }, { type: :button_release, x: 11, y: 21, button: 2 }],
       [[6, 0], ->(data) { data[24, 4] = [12, 22].pack("ss") }, { type: :motion_notify, x: 12, y: 22 }],
+      [[9, 0], ->(_data) {}, { type: :focus_in }],
+      [[10, 0], ->(_data) {}, { type: :focus_out }],
       [[12, 0], ->(_data) {}, { type: :exposure }],
       [[22, 0], ->(data) { data[20, 4] = [320, 240].pack("vv") }, { type: :configure_notify, width: 320, height: 240 }],
       [
@@ -1080,12 +1082,14 @@ class X11BackendTest < Test::Unit::TestCase
       { type: :key_press, keycode: 65 },
       { type: :button_press, x: 1, y: 2, button: 1 },
       { type: :motion_notify, x: 3, y: 4 },
-      { type: :configure_notify, width: 320, height: 240 }
+      { type: :configure_notify, width: 320, height: 240 },
+      { type: :focus_in },
+      { type: :focus_out }
     ])
 
     events = backend.poll_events
 
-    assert_equal [:key_press, :mouse_press, :mouse_move, :resize], events.map(&:type)
+    assert_equal [:key_press, :mouse_press, :mouse_move, :resize, :focus, :blur], events.map(&:type)
     assert_equal :escape, events.first.key
     assert_equal 65, events.first.keycode
   end

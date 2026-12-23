@@ -15,11 +15,12 @@ module RBGL
         @render_loop = RenderLoop.new(target_fps: target_fps)
         @context = Engine::Context.new(width: width, height: height)
         @backend = build_backend(backend, width: width, height: height, title: title, **options)
+        @keys_down = {}
         @event_handlers = Hash.new { |h, k| h[k] = [] }
         @event_dispatcher = EventDispatcher.new(
           backend: @backend,
           event_handlers: @event_handlers,
-          on_resize: method(:apply_resize)
+          on_event: method(:apply_event)
         )
         @closed = false
       end
@@ -94,11 +95,16 @@ module RBGL
       def poll_events_raw
         events = @backend.poll_events_raw
         Array(events).each do |event|
-          next unless event.respond_to?(:[]) && event[:type] == :resize
+          next unless event.respond_to?(:[]) && event.respond_to?(:to_h) && event[:type]
 
-          apply_resize(Event.new(:resize, width: event[:width], height: event[:height]))
+          apply_event(Event.new(event[:type], **event.to_h.except(:type)))
         end
         events
+      end
+
+      # Reports the state after the last processed or polled events.
+      def key_down?(key)
+        @keys_down.key?(key)
       end
 
       def close
@@ -125,6 +131,15 @@ module RBGL
 
       def process_events
         @event_dispatcher.process
+      end
+
+      def apply_event(event)
+        case event.type
+        when :resize then apply_resize(event)
+        when :key_press then @keys_down[event[:key]] = true
+        when :key_release then @keys_down.delete(event[:key])
+        when :blur then @keys_down.clear
+        end
       end
 
       def apply_resize(event)

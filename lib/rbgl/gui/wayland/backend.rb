@@ -168,6 +168,8 @@ module RBGL
             Event.new(:resize, width: width, height: height)
           when :key_press, :key_release
             Event.new(raw[:type], key: raw[:key], keycode: raw[:keycode], modifiers: raw[:modifiers])
+          when :focus, :blur
+            Event.new(raw[:type])
           when :pointer_motion
             Event.new(:mouse_move, x: raw[:x], y: raw[:y])
           when :pointer_button_press

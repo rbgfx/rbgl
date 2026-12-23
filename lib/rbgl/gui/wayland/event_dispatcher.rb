@@ -79,7 +79,9 @@ module RBGL
             keyboard.handle_keymap(format, size, @connection.consume_received_fd)
           when 1
             keyboard.focus(payload.byteslice(4, 4).unpack1("V"))
+            @connection.queue_event(type: :focus, surface_id: keyboard.focused_surface_id)
           when 2
+            @connection.queue_event(type: :blur, surface_id: keyboard.focused_surface_id)
             keyboard.blur
           when 3
             _serial, _time, keycode, state = payload.unpack("V4")

@@ -21,6 +21,10 @@ module RBGL
           when 6
             x, y = data[24, 4].unpack("s<s<")
             { type: :motion_notify, x: x, y: y }
+          when 9
+            { type: :focus_in }
+          when 10
+            { type: :focus_out }
           when 12
             { type: :exposure }
           when 22

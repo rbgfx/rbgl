@@ -353,10 +353,13 @@ class WaylandConnectionTest < Test::Unit::TestCase
     connection.send(:handle_event, 21, 1, [9, 10, 0].pack("V3"))
     connection.send(:handle_event, 21, 3, [9, 100, 1, 1].pack("V4"))
     connection.send(:handle_event, 21, 3, [10, 110, 1, 0].pack("V4"))
+    connection.send(:handle_event, 21, 2, [11, 10].pack("V2"))
 
     assert_equal [
+      { type: :focus, surface_id: 10 },
       { type: :key_press, surface_id: 10, key: :escape, keycode: 1 },
-      { type: :key_release, surface_id: 10, key: :escape, keycode: 1 }
+      { type: :key_release, surface_id: 10, key: :escape, keycode: 1 },
+      { type: :blur, surface_id: 10 }
     ], connection.instance_variable_get(:@pending_events)
   end
 
@@ -372,7 +375,7 @@ class WaylandConnectionTest < Test::Unit::TestCase
 
     assert_equal({ depressed: 1, latched: 2, locked: 4, group: 3 }, keyboard.modifiers)
     assert_equal keyboard.modifiers,
-                 connection.instance_variable_get(:@pending_events).first[:modifiers]
+                 connection.instance_variable_get(:@pending_events).last[:modifiers]
   end
 
   test "handle_event converts pointer motion and button events" do
@@ -741,6 +744,19 @@ class WaylandBackendTest < Test::Unit::TestCase
     assert_equal 1, events[2].button
     assert_equal(-1.0, events[3].value)
     assert_equal [0.0, 1.0], [events[4].dx, events[4].dy]
+  end
+
+  test "poll_events reports focus changes only for its own surface" do
+    backend = RBGL::GUI::Wayland::Backend.allocate
+    backend.instance_variable_set(:@window, { surface: FakeObject.new(10), toplevel: FakeObject.new(33) })
+    backend.instance_variable_set(
+      :@connection,
+      FakeConnection.new([
+        { type: :focus, surface_id: 10 }, { type: :blur, surface_id: 11 }, { type: :blur, surface_id: 10 }
+      ])
+    )
+
+    assert_equal %i[focus blur], backend.poll_events.map(&:type)
   end
 
   test "poll_events reports horizontal scrolling only for its own surface" do

@@ -11,7 +11,8 @@ module RBGL
           button_press: 0x0004,
           button_release: 0x0008,
           pointer_motion: 0x0040,
-          structure_notify: 0x020000
+          structure_notify: 0x020000,
+          focus_change: 0x200000
         }.freeze
 
         WINDOW_CLASSES = {

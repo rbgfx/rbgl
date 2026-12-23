@@ -161,7 +161,16 @@ window.on(:resize) do |event|
 end
 ```
 
-Supported portable event types include `:key_press`, `:key_release`, `:mouse_press`, `:mouse_release`, `:mouse_move`, `:scroll`, `:focus`, `:blur`, `:resize`, and `:close`. Mouse coordinates use a top-left origin. Scroll events provide `dx` and `dy`; a positive `dy` scrolls up. On Cocoa, key and mouse events include `modifiers`. Only Cocoa reports `:focus` and `:blur`.
+Supported portable event types include `:key_press`, `:key_release`, `:mouse_press`, `:mouse_release`, `:mouse_move`, `:scroll`, `:focus`, `:blur`, `:resize`, and `:close`. Mouse coordinates use a top-left origin. Scroll events provide `dx` and `dy`; a positive `dy` scrolls up. On Cocoa, key and mouse events include `modifiers`.
+
+Use `Window#key_down?` for movement that continues while a key is held. All keys count as released when the window loses focus.
+
+```ruby
+window.run do |context, delta_time|
+  camera_x -= speed * delta_time if window.key_down?(:left)
+  camera_x += speed * delta_time if window.key_down?(:right)
+end
+```
 
 `Window#poll_events_raw` returns these normalized events as hashes when a manual loop is more convenient. Resize events
 update the window, context, and backend dimensions without invoking registered event handlers.

@@ -48,7 +48,7 @@ module RBGL
               back_pixel: @display.black_pixel,
               event_mask: [:exposure, :key_press, :key_release,
                            :button_press, :button_release, :pointer_motion,
-                           :structure_notify]
+                           :structure_notify, :focus_change]
             }
           )
 
@@ -174,6 +174,10 @@ module RBGL
             Event.new(:mouse_release, x: raw[:x], y: raw[:y], button: raw[:button])
           when :motion_notify
             Event.new(:mouse_move, x: raw[:x], y: raw[:y])
+          when :focus_in
+            Event.new(:focus)
+          when :focus_out
+            Event.new(:blur)
           when :configure_notify
             Event.new(:resize, width: raw[:width], height: raw[:height])
           when :client_message
