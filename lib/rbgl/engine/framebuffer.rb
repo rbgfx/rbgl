@@ -171,7 +171,7 @@ module RBGL
 
       def pack_color(color)
         validate_color!(color)
-        pack_bytes(color_byte(color.r), color_byte(color.g), color_byte(color.b), color_byte(color.a))
+        (color_byte(color.a) << 24) | (color_byte(color.r) << 16) | (color_byte(color.g) << 8) | color_byte(color.b)
       end
 
       def validate_color!(color)

@@ -155,9 +155,19 @@ module RBGL
       end
 
       def outcode(vertex)
-        CLIP_PLANES.each_with_index.reduce(0) do |code, (plane, index)|
-          signed_distance(vertex, plane).negative? ? code | (1 << index) : code
-        end
+        position = clip_position(vertex)
+        x = position.x
+        y = position.y
+        z = position.z
+        w = position.w
+        code = 0
+        code |= 1 if x + w < 0
+        code |= 2 if w - x < 0
+        code |= 4 if y + w < 0
+        code |= 8 if w - y < 0
+        code |= 16 if z + w < 0
+        code |= 32 if w - z < 0
+        code
       end
 
       def clip_position(vertex)

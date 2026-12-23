@@ -156,6 +156,8 @@ module RBGL
       end
 
       def min(*args)
+        return args.min if args.all?(Numeric)
+
         values = args.flatten
         return values.min unless values.any? { |value| vector_value?(value) }
 
@@ -163,6 +165,8 @@ module RBGL
       end
 
       def max(*args)
+        return args.max if args.all?(Numeric)
+
         values = args.flatten
         return values.max unless values.any? { |value| vector_value?(value) }
 

@@ -15,6 +15,20 @@ module RBGL
           end
         end
 
+        def prepare_triangle(v0, v1, v2)
+          prepare([v0, v1, v2]).map do |key, a, b, c|
+            case a
+            when Larb::Vec2 then [key, :vec2, a.x, b.x, c.x, a.y, b.y, c.y]
+            when Larb::Vec3 then [key, :vec3, a.x, b.x, c.x, a.y, b.y, c.y, a.z, b.z, c.z]
+            when Larb::Vec4 then [key, :vec4, a.x, b.x, c.x, a.y, b.y, c.y, a.z, b.z, c.z, a.w, b.w, c.w]
+            when Larb::Color then [key, :color, a.r, b.r, c.r, a.g, b.g, c.g, a.b, b.b, c.b, a.a, b.a, c.a]
+            when Numeric then [key, :scalar, a, b, c]
+            when Array then [key, numeric_arrays?(a, b, c) ? :array : :constant, a, b, c]
+            else [key, :constant, a]
+            end
+          end
+        end
+
         def interpolate_prepared(plan, weights, result:)
           result.clear
           plan.each do |entry|
@@ -25,8 +39,28 @@ module RBGL
 
         def interpolate_triangle(plan, w0, w1, w2, result:)
           result.clear
-          plan.each do |key, a, b, c|
-            result[key] = interpolate_three(a, b, c, w0, w1, w2)
+          plan.each do |key, kind, x0, x1, x2, y0, y1, y2, z0, z1, z2, q0, q1, q2|
+            result[key] =
+              case kind
+              when :vec3
+                Larb::Vec3.new(
+                  (x0 * w0) + (x1 * w1) + (x2 * w2),
+                  (y0 * w0) + (y1 * w1) + (y2 * w2),
+                  (z0 * w0) + (z1 * w1) + (z2 * w2)
+                )
+              when :vec2
+                Larb::Vec2.new((x0 * w0) + (x1 * w1) + (x2 * w2), (y0 * w0) + (y1 * w1) + (y2 * w2))
+              when :color, :vec4
+                (kind == :color ? Larb::Color : Larb::Vec4).new(
+                  (x0 * w0) + (x1 * w1) + (x2 * w2),
+                  (y0 * w0) + (y1 * w1) + (y2 * w2),
+                  (z0 * w0) + (z1 * w1) + (z2 * w2),
+                  (q0 * w0) + (q1 * w1) + (q2 * w2)
+                )
+              when :scalar then (x0 * w0) + (x1 * w1) + (x2 * w2)
+              when :array then array([x0, x1, x2], [w0, w1, w2])
+              else x0
+              end
           end
           result
         end
@@ -83,36 +117,6 @@ module RBGL
 
         private
 
-        def interpolate_three(a, b, c, w0, w1, w2)
-          case a
-          when Larb::Vec2
-            Larb::Vec2.new((a.x * w0) + (b.x * w1) + (c.x * w2), (a.y * w0) + (b.y * w1) + (c.y * w2))
-          when Larb::Vec3
-            Larb::Vec3.new(
-              (a.x * w0) + (b.x * w1) + (c.x * w2),
-              (a.y * w0) + (b.y * w1) + (c.y * w2),
-              (a.z * w0) + (b.z * w1) + (c.z * w2)
-            )
-          when Larb::Vec4
-            Larb::Vec4.new(
-              (a.x * w0) + (b.x * w1) + (c.x * w2),
-              (a.y * w0) + (b.y * w1) + (c.y * w2),
-              (a.z * w0) + (b.z * w1) + (c.z * w2),
-              (a.w * w0) + (b.w * w1) + (c.w * w2)
-            )
-          when Larb::Color
-            Larb::Color.new(
-              (a.r * w0) + (b.r * w1) + (c.r * w2),
-              (a.g * w0) + (b.g * w1) + (c.g * w2),
-              (a.b * w0) + (b.b * w1) + (c.b * w2),
-              (a.a * w0) + (b.a * w1) + (c.a * w2)
-            )
-          when Array then numeric_arrays?(a, b, c) ? array([a, b, c], [w0, w1, w2]) : a
-          when Numeric then (a * w0) + (b * w1) + (c * w2)
-          else a
-          end
-        end
-
         def interpolate_two(a, b, w0, w1)
           case a
           when Larb::Vec2
@@ -140,7 +144,7 @@ module RBGL
         end
 
         def interpolated_keys(vertices)
-          vertices.flat_map { |vertex| vertex.to_h.keys }.uniq - [:position]
+          vertices.flat_map(&:keys).uniq - [:position]
         end
 
         def scalar(values, weights)

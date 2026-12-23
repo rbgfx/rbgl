@@ -33,16 +33,22 @@ module RBGL
       end
 
       def sample(u, v, lod: 0)
-        level = mip_level_for(lod)
-        level_width = width_for_level(level)
-        level_height = height_for_level(level)
-        filter = filter_for_lod(lod)
-        texel_offset = filter == FILTER_LINEAR ? -0.5 : 0.0
+        if lod.to_f.positive?
+          level = mip_level_for(lod)
+          level_width = width_for_level(level)
+          level_height = height_for_level(level)
+          filter = @filter_min
+        else
+          level = 0
+          level_width = @width
+          level_height = @height
+          filter = @filter_mag
+        end
+        x = finite_coordinate(u) * level_width
+        y = finite_coordinate(v) * level_height
+        return sample_nearest(level, x, y) if filter == FILTER_NEAREST
 
-        x = (finite_coordinate(u) * level_width) + texel_offset
-        y = (finite_coordinate(v) * level_height) + texel_offset
-
-        sample_with_filter(level, x, y, filter)
+        sample_bilinear(level, level_width, level_height, x - 0.5, y - 0.5)
       end
 
       def data
@@ -214,29 +220,12 @@ module RBGL
         pixel_for_level(level, x.floor, y.floor, wrap_s: @wrap_s, wrap_t: @wrap_t)
       end
 
-      def filter_for_lod(lod)
-        lod.to_f.positive? ? @filter_min : @filter_mag
-      end
-
-      def sample_with_filter(level, x, y, filter)
-        case filter
-        when FILTER_NEAREST
-          sample_nearest(level, x, y)
-        when FILTER_LINEAR
-          sample_bilinear(level, x, y)
-        else
-          raise ArgumentError, "Unsupported filter mode: #{filter}"
-        end
-      end
-
-      def sample_bilinear(level, x, y)
-        x0 = x.floor.to_i
-        y0 = y.floor.to_i
+      def sample_bilinear(level, level_width, level_height, x, y)
+        x0 = x.floor
+        y0 = y.floor
         fx = x - x0
         fy = y - y0
 
-        level_width = width_for_level(level)
-        level_height = height_for_level(level)
         texels = level.zero? ? @data : level_data(level)
         column0 = wrap_index(x0, level_width, @wrap_s)
         column1 = wrap_index(x0 + 1, level_width, @wrap_s)

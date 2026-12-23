@@ -271,15 +271,14 @@ class RasterizerTest < Test::Unit::TestCase
       vertex[:samples] = [index.to_f, index + 1.0]
       vertex[:tags] = [index.to_s]
     end
-    plan = @interpolator.prepare(vertices)
     result = RBGL::Engine::ShaderIO.new
 
-    @interpolator.interpolate_triangle(plan, 0.25, 0.25, 0.5, result: result)
+    @interpolator.interpolate_triangle(@interpolator.prepare_triangle(*vertices), 0.25, 0.25, 0.5, result: result)
 
     assert_equal [1.25, 2.25], result[:samples]
     assert_same vertices.first[:tags], result[:tags]
 
-    @interpolator.interpolate_line(plan, 0.75, 0.25, result: result)
+    @interpolator.interpolate_line(@interpolator.prepare(vertices.first(2)), 0.75, 0.25, result: result)
     assert_equal [0.25, 1.25], result[:samples]
   end
 

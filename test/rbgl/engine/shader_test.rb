@@ -53,6 +53,32 @@ class ShaderIOTest < Test::Unit::TestCase
     assert_raise(NoMethodError) { io.missing }
   end
 
+  test "names used on one instance stay undefined on another" do
+    used = RBGL::Engine::ShaderIO.new
+    used.shared_name = 1
+    assert_equal 1, used.shared_name
+    assert_equal 1, used.shared_name
+    unused = RBGL::Engine::ShaderIO.new
+
+    error = assert_raise(NoMethodError) { unused.shared_name }
+    assert_equal :shared_name, error.name
+    assert_false unused.respond_to?(:shared_name)
+    assert_false unused.respond_to?("shared_name")
+    assert_true used.respond_to?(:shared_name)
+  end
+
+  test "names of private methods and keywords work as attributes" do
+    io = RBGL::Engine::ShaderIO.new
+    2.times do |value|
+      io.normalize_key = value
+      io.end = value
+
+      assert_equal value, io.normalize_key
+      assert_equal value, io.end
+      assert_equal value, io["end"]
+    end
+  end
+
   test "clear removes all stored values and returns self" do
     io = RBGL::Engine::ShaderIO.new(color: Larb::Color.red)
 

@@ -8,6 +8,7 @@
 - Convert framebuffers to RGBA, BGRA, PPM, and BMP faster, and scale high-DPI Cocoa frames faster.
 - Rasterize triangles faster. Fragments that fail the depth test no longer run the fragment shader.
 - Read shader inputs and sample linear textures faster.
+- Access and interpolate shader attributes, clip triangles, and call `min` and `max` with numbers faster.
 - Interpolate numeric array attributes on primitives that cross the view frustum instead of snapping to one endpoint.
 - Reject empty textures and P6 samples above the declared maximum, and sample non-finite texture coordinates at 0 instead of raising `FloatDomainError`.
 - Draw lines on the pixels that contain their endpoints. Lines were shifted by up to one pixel and vanished in the last half pixel of the right and bottom edges.

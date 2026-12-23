@@ -28,7 +28,7 @@ module RBGL
           inverse_w0 = @interpolator.inverse_clip_w(v0[:position])
           inverse_w1 = @interpolator.inverse_clip_w(v1[:position])
           inverse_w2 = @interpolator.inverse_clip_w(v2[:position])
-          interpolation_plan = @interpolator.prepare([v0, v1, v2])
+          interpolation_plan = @interpolator.prepare_triangle(v0, v1, v2)
           attributes = ShaderIO.new
           fragment_output = ShaderIO.new
 
