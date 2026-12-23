@@ -4,6 +4,9 @@ module RBGL
   module Engine
     class Rasterizer
       class TriangleRenderer
+        SMALLEST_POSITIVE_WEIGHT = 0.0.next_float
+        private_constant :SMALLEST_POSITIVE_WEIGHT
+
         def initialize(framebuffer, interpolator:, viewport_transform:, edge_function:)
           @framebuffer = framebuffer
           @interpolator = interpolator
@@ -34,49 +37,82 @@ module RBGL
           row_w0 = edge_value(p1, p2, x, y)
           row_w1 = edge_value(p2, p0, x, y)
           row_w2 = edge_value(p0, p1, x, y)
-          x_steps = [p2.y - p1.y, p0.y - p2.y, p1.y - p0.y]
-          y_steps = [p1.x - p2.x, p2.x - p0.x, p0.x - p1.x]
+          x_step0 = p2.y - p1.y
+          x_step1 = p0.y - p2.y
+          x_step2 = p1.y - p0.y
+          y_step0 = p1.x - p2.x
+          y_step1 = p2.x - p0.x
+          y_step2 = p0.x - p1.x
           positive_area = area.positive?
-          inclusive_edges = [
-            inclusive_edge?(p1, p2, positive_area),
-            inclusive_edge?(p2, p0, positive_area),
-            inclusive_edge?(p0, p1, positive_area)
-          ]
+          unless positive_area
+            inv_area = -inv_area
+            row_w0 = -row_w0
+            row_w1 = -row_w1
+            row_w2 = -row_w2
+            x_step0 = -x_step0
+            x_step1 = -x_step1
+            x_step2 = -x_step2
+            y_step0 = -y_step0
+            y_step1 = -y_step1
+            y_step2 = -y_step2
+          end
+          min_w0 = minimum_weight(p1, p2, positive_area)
+          min_w1 = minimum_weight(p2, p0, positive_area)
+          min_w2 = minimum_weight(p0, p1, positive_area)
+          z0 = p0.z
+          z1 = p1.z
+          z2 = p2.z
+          depth_test = state[:depth_test]
+          depth_write = state[:depth_write]
+          blend_mode = state[:blend_mode]
+          depth_buffer = @framebuffer.depth_buffer
+          width = @framebuffer.width
 
-          (min_y..max_y).each do |pixel_y|
+          pixel_y = min_y
+          while pixel_y <= max_y
             w0 = row_w0
             w1 = row_w1
             w2 = row_w2
-            (min_x..max_x).each do |pixel_x|
-              if inside_triangle?(w0, w1, w2, positive_area, inclusive_edges)
+            entered = false
+            pixel_x = min_x
+            while pixel_x <= max_x
+              if w0 >= min_w0 && w1 >= min_w1 && w2 >= min_w2
+                entered = true
                 screen_w0 = w0 * inv_area
                 screen_w1 = w1 * inv_area
                 screen_w2 = w2 * inv_area
-                corrected_w0 = screen_w0 * inverse_w0
-                corrected_w1 = screen_w1 * inverse_w1
-                corrected_w2 = screen_w2 * inverse_w2
-                total = corrected_w0 + corrected_w1 + corrected_w2
-                unless total.zero?
-                  corrected_w0 /= total
-                  corrected_w1 /= total
-                  corrected_w2 /= total
+                depth = (z0 * screen_w0) + (z1 * screen_w1) + (z2 * screen_w2)
+                unless depth_test && depth >= depth_buffer[(pixel_y * width) + pixel_x]
+                  corrected_w0 = screen_w0 * inverse_w0
+                  corrected_w1 = screen_w1 * inverse_w1
+                  corrected_w2 = screen_w2 * inverse_w2
+                  total = corrected_w0 + corrected_w1 + corrected_w2
+                  unless total.zero?
+                    corrected_w0 /= total
+                    corrected_w1 /= total
+                    corrected_w2 /= total
+                  end
+                  @interpolator.interpolate_triangle(
+                    interpolation_plan, corrected_w0, corrected_w1, corrected_w2, result: attributes
+                  )
+                  shaded = fragment_shader.process(attributes, uniforms, output: fragment_output)
+                  @framebuffer.write_pixel(
+                    pixel_x, pixel_y, shaded[:color], depth,
+                    depth_test: depth_test, depth_write: depth_write, blend_mode: blend_mode
+                  )
                 end
-                depth = (p0.z * screen_w0) + (p1.z * screen_w1) + (p2.z * screen_w2)
-                @interpolator.interpolate_triangle(
-                  interpolation_plan, corrected_w0, corrected_w1, corrected_w2, result: attributes
-                )
-
-                shade_fragment(
-                  pixel_x, pixel_y, depth, attributes, fragment_shader, uniforms, state, fragment_output
-                )
+              elsif entered
+                break
               end
-              w0 += x_steps[0]
-              w1 += x_steps[1]
-              w2 += x_steps[2]
+              w0 += x_step0
+              w1 += x_step1
+              w2 += x_step2
+              pixel_x += 1
             end
-            row_w0 += y_steps[0]
-            row_w1 += y_steps[1]
-            row_w2 += y_steps[2]
+            row_w0 += y_step0
+            row_w1 += y_step1
+            row_w2 += y_step2
+            pixel_y += 1
           end
         end
 
@@ -94,15 +130,9 @@ module RBGL
           ((x - a.x) * (b.y - a.y)) - ((y - a.y) * (b.x - a.x))
         end
 
-        def inside_triangle?(w0, w1, w2, positive_area, inclusive_edges)
-          inside_edge?(w0, positive_area, inclusive_edges[0]) &&
-            inside_edge?(w1, positive_area, inclusive_edges[1]) &&
-            inside_edge?(w2, positive_area, inclusive_edges[2])
-        end
-
-        def inside_edge?(weight, positive_area, inclusive)
-          positive_area ? weight.positive? || (weight.zero? && inclusive) :
-                          weight.negative? || (weight.zero? && inclusive)
+        # A pixel center exactly on an edge belongs to only one of the triangles sharing it.
+        def minimum_weight(start_point, end_point, positive_area)
+          inclusive_edge?(start_point, end_point, positive_area) ? 0.0 : SMALLEST_POSITIVE_WEIGHT
         end
 
         def inclusive_edge?(start_point, end_point, positive_area)
@@ -119,16 +149,6 @@ module RBGL
           when :front then area > 0
           else false
           end
-        end
-
-        def shade_fragment(x, y, depth, attributes, fragment_shader, uniforms, state, fragment_output)
-          frag_output = fragment_shader.process(attributes, uniforms, output: fragment_output)
-          @framebuffer.write_pixel(
-            x, y, frag_output[:color], depth,
-            depth_test: state[:depth_test],
-            depth_write: state[:depth_write],
-            blend_mode: state[:blend_mode]
-          )
         end
       end
     end

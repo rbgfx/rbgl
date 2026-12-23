@@ -151,6 +151,23 @@ class RasterizerTest < Test::Unit::TestCase
     assert_equal framebuffer.get_pixel(1, 0).r, framebuffer.get_pixel(1, 1).r
   end
 
+  test "hidden triangle fragments are not shaded" do
+    near = [create_vertex(0.0, 0.5, -0.5), create_vertex(-0.5, -0.5, -0.5), create_vertex(0.5, -0.5, -0.5)]
+    far = [create_vertex(0.0, 0.5, 0.5), create_vertex(-0.5, -0.5, 0.5), create_vertex(0.5, -0.5, 0.5)]
+    shaded = 0
+    counting_shader = RBGL::Engine::FragmentShader.new { |_input, _uniforms, _output| shaded += 1 }
+
+    @rasterizer.rasterize_triangle(*near, @fragment_shader, @uniforms)
+    before = @fb.to_rgba_bytes
+    @rasterizer.rasterize_triangle(*far, counting_shader, @uniforms)
+
+    assert_equal 0, shaded
+    assert_equal before, @fb.to_rgba_bytes
+
+    @rasterizer.rasterize_triangle(*far, counting_shader, @uniforms, depth_test: false)
+    assert_equal colored_pixel_count, shaded
+  end
+
   test "rasterize_point draws point" do
     v = create_vertex(0.0, 0.0, 0.0)
 
