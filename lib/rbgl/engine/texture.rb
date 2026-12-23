@@ -17,6 +17,10 @@ module RBGL
       FILTER_LINEAR = :linear
 
       def initialize(width, height, data = nil)
+        unless width.is_a?(Integer) && width.positive? && height.is_a?(Integer) && height.positive?
+          raise ArgumentError, "Texture dimensions must be positive integers"
+        end
+
         @width = width
         @height = height
         @data = data ? normalize_data!(data) : Array.new(width * height, immutable_color(Larb::Color.black))
@@ -35,8 +39,8 @@ module RBGL
         filter = filter_for_lod(lod)
         texel_offset = filter == FILTER_LINEAR ? -0.5 : 0.0
 
-        x = (u.to_f * level_width) + texel_offset
-        y = (v.to_f * level_height) + texel_offset
+        x = (finite_coordinate(u) * level_width) + texel_offset
+        y = (finite_coordinate(v) * level_height) + texel_offset
 
         sample_with_filter(level, x, y, filter)
       end
@@ -146,11 +150,11 @@ module RBGL
         body = content.byteslice(body_offset, expected_bytes)
         raise ArgumentError, "PPM pixel data is truncated" unless body && body.bytesize == expected_bytes
 
-        if sample_size == 1
-          body.bytes
-        else
-          body.unpack("n*")
-        end
+        samples = body.unpack(sample_size == 1 ? "C*" : "n*")
+        excessive = samples.find { |sample| sample > max_val }
+        raise ArgumentError, "PPM sample exceeds max value: #{excessive}" if excessive
+
+        samples
       end
 
       def self.colors_from_ppm_samples(samples, max_val)
@@ -201,6 +205,11 @@ module RBGL
         raise ArgumentError, "Unsupported filter mode: #{mode}"
       end
 
+      def finite_coordinate(value)
+        coordinate = value.to_f
+        coordinate.finite? ? coordinate : 0.0
+      end
+
       def sample_nearest(level, x, y)
         pixel_for_level(level, x.floor, y.floor, wrap_s: @wrap_s, wrap_t: @wrap_t)
       end
@@ -248,7 +257,7 @@ module RBGL
         return 0 unless lod.to_f.positive?
 
         rebuild_mipmap_chain! if @mipmaps_dirty
-        [lod.floor, @levels.size - 1].min
+        [lod, @levels.size - 1].min.floor
       end
 
       def pixel_for_level(level, x, y, wrap_s: WRAP_CLAMP, wrap_t: WRAP_CLAMP)

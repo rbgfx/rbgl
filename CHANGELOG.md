@@ -7,6 +7,7 @@
 - Rasterize triangles faster. Fragments that fail the depth test no longer run the fragment shader.
 - Read shader inputs and sample linear textures faster.
 - Interpolate numeric array attributes on primitives that cross the view frustum instead of snapping to one endpoint.
+- Reject empty textures and P6 samples above the declared maximum, and sample non-finite texture coordinates at 0 instead of raising `FloatDomainError`.
 
 ## 1.0.2 - 2026-09-26
 

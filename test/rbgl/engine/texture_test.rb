@@ -347,4 +347,34 @@ class TextureTest < Test::Unit::TestCase
       end
     end
   end
+
+  test "from_ppm rejects out-of-range P6 samples and empty images" do
+    Dir.mktmpdir do |tmpdir|
+      { "P6\n1 1\n100\n\x64\x65\x00" => /exceeds max value: 101/,
+        "P6\n1 1\n256\n\x01\x00\x01\x01\x00\x00" => /exceeds max value: 257/,
+        "P6\n0 0\n255\n" => /positive integers/,
+        "P3\n0 5\n255\n" => /positive integers/ }.each do |content, message|
+        path = File.join(tmpdir, "bad.ppm")
+        File.binwrite(path, content)
+
+        assert_raise_message(message) { RBGL::Engine::Texture.from_ppm(path) }
+      end
+    end
+  end
+
+  test "rejects dimensions that are not positive integers" do
+    [[0, 1], [1, 0], [-2, -2], [2.5, 2], [nil, 2]].each do |width, height|
+      assert_raise(ArgumentError) { RBGL::Engine::Texture.new(width, height) }
+    end
+  end
+
+  test "sample tolerates non-finite coordinates and level of detail" do
+    texture = RBGL::Engine::Texture.solid(2, 2, Larb::Color.red)
+
+    [Float::NAN, Float::INFINITY, -Float::INFINITY].each do |value|
+      assert_equal Larb::Color.red.to_a, texture.sample(value, 0.5).to_a
+      assert_equal Larb::Color.red.to_a, texture.sample(0.5, value).to_a
+      assert_equal Larb::Color.red.to_a, texture.sample(0.5, 0.5, lod: value).to_a
+    end
+  end
 end
