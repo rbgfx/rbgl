@@ -118,13 +118,19 @@ module RBGL
         end
 
         def scale_pixels(bytes, source_width, source_height, target_width, target_height)
+          pixels = bytes.unpack("N*")
+          columns = Array.new(target_width) { |x| x * source_width / target_width }
           scaled = String.new(capacity: target_width * target_height * 4, encoding: Encoding::BINARY)
+          row = nil
+          row_y = nil
           target_height.times do |y|
             source_y = y * source_height / target_height
-            target_width.times do |x|
-              source_x = x * source_width / target_width
-              scaled << bytes.byteslice(((source_y * source_width) + source_x) * 4, 4)
+            unless source_y == row_y
+              offset = source_y * source_width
+              row = columns.map { |x| pixels[offset + x] }.pack("N*")
+              row_y = source_y
             end
+            scaled << row
           end
           scaled
         end

@@ -43,16 +43,14 @@ module RBGL
         end
 
         def pixel_rows(framebuffer, width, height, row_size)
-          pixels = +""
+          padding = "\x00" * (row_size - (width * 3))
+          pixels = String.new(capacity: row_size * height, encoding: Encoding::BINARY)
 
-          (height - 1).downto(0) do |y|
-            row = +""
-            width.times do |x|
-              bytes = framebuffer.get_pixel(x, y).to_bytes
-              row << [bytes[2], bytes[1], bytes[0]].pack("CCC")
+          framebuffer.each_packed_pixel.each_slice(width).reverse_each do |row|
+            row.each do |pixel|
+              pixels << (pixel & 0xFF) << ((pixel >> 8) & 0xFF) << ((pixel >> 16) & 0xFF)
             end
-            row << ("\x00" * (row_size - (width * 3)))
-            pixels << row
+            pixels << padding
           end
 
           pixels

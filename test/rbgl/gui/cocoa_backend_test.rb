@@ -78,6 +78,15 @@ class CocoaBackendTest < Test::Unit::TestCase
     events.each { |event, key| assert_equal key, event.key }
   end
 
+  test "pixels scale to the framebuffer size with nearest sampling" do
+    backend = RBGL::GUI::Cocoa::Backend.allocate
+    a, b, c, d = %w[aaaa bbbb cccc dddd]
+
+    assert_equal [a, a, a, b, b, c, c, c, d, d].join, backend.send(:scale_pixels, [a, b, c, d].join, 2, 2, 5, 2)
+    assert_equal [a, a, a, a, b, b].join, backend.send(:scale_pixels, [a, b].join, 1, 2, 2, 3)
+    assert_equal [a, c].join, backend.send(:scale_pixels, [a, b, c, d].join, 2, 2, 1, 2)
+  end
+
   test "key mapper preserves unknown Cocoa key codes" do
     assert_equal 999, RBGL::GUI::Cocoa::KeyMapper.key(999)
   end

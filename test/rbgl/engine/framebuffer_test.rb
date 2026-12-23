@@ -286,6 +286,15 @@ class FramebufferTest < Test::Unit::TestCase
     assert_equal [255, 0, 0, 128], unpacked[0, 4]
   end
 
+  test "to_rgba_bytes keeps a translucent pixel at any position" do
+    4.times do |index|
+      rgba = [255, 0, 128, 255] * 4
+      rgba[(index * 4) + 3] = 7
+
+      assert_equal rgba, RBGL::Engine::Framebuffer.from_rgba_bytes(2, 2, rgba.pack("C*")).to_rgba_bytes.bytes
+    end
+  end
+
   test "to_bgra_bytes generates BGRA byte array" do
     red = Larb::Color.new(1.0, 0.0, 0.0, 1.0)
     @fb.set_pixel(0, 0, red)

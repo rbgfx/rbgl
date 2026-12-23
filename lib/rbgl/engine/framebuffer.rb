@@ -3,6 +3,10 @@
 module RBGL
   module Engine
     class Framebuffer
+      OPAQUE_BLACK = 0xFF000000
+      BYTE_TEXT = Array.new(256) { |byte| byte.to_s.freeze }.freeze
+      private_constant :OPAQUE_BLACK, :BYTE_TEXT
+
       attr_reader :width, :height, :depth_buffer
 
       def self.from_rgba_bytes(width, height, buffer)
@@ -16,7 +20,7 @@ module RBGL
       def resize(width, height)
         validate_dimensions!(width, height)
         pixels = Array.new(width * height, pack_color(Larb::Color.black))
-        depth_buffer = Array.new(width * height) { Float::INFINITY }
+        depth_buffer = Array.new(width * height, Float::INFINITY)
 
         @width = width
         @height = height
@@ -89,11 +93,12 @@ module RBGL
       def to_ppm
         ppm = String.new(capacity: @width * @height * 12, encoding: Encoding::BINARY)
         ppm << "P3\n#{@width} #{@height}\n255\n"
-        @height.times do |y|
-          @width.times do |x|
-            pixel = @pixels[(y * @width) + x]
-            ppm << " " unless x.zero?
-            ppm << red_byte(pixel).to_s << " " << green_byte(pixel).to_s << " " << blue_byte(pixel).to_s
+        @pixels.each_slice(@width) do |row|
+          separator = ""
+          row.each do |pixel|
+            ppm << separator << BYTE_TEXT[(pixel >> 16) & 0xFF] << " " <<
+              BYTE_TEXT[(pixel >> 8) & 0xFF] << " " << BYTE_TEXT[pixel & 0xFF]
+            separator = " "
           end
           ppm << "\n"
         end
@@ -101,17 +106,22 @@ module RBGL
       end
 
       def to_ppm_binary
-        header = "P6\n#{@width} #{@height}\n255\n"
-        pixels = packed_color_bytes(:rgb)
-        header + pixels
+        ppm = String.new(capacity: (@pixels.length * 3) + 32, encoding: Encoding::BINARY)
+        ppm << "P6\n#{@width} #{@height}\n255\n"
+        @pixels.each do |pixel|
+          ppm << ((pixel >> 16) & 0xFF) << ((pixel >> 8) & 0xFF) << (pixel & 0xFF)
+        end
+        ppm
       end
 
       def to_rgba_bytes
-        packed_color_bytes(:rgba)
+        return opaque_rgba_bytes if @pixels.min >= OPAQUE_BLACK
+
+        @pixels.map { |pixel| ((pixel & 0xFFFFFF) << 8) | (pixel >> 24) }.pack("N*")
       end
 
       def to_bgra_bytes
-        packed_color_bytes(:bgra)
+        @pixels.pack("V*")
       end
 
       private
@@ -137,19 +147,14 @@ module RBGL
           raise ArgumentError, "Pixel buffer size mismatch: expected #{expected_size}, got #{bytes.bytesize}"
         end
 
-        @pixels = Array.new(@width * @height)
-        pixel_index = 0
-        byte_index = 0
-        while pixel_index < @pixels.length
-          @pixels[pixel_index] = pack_bytes(
-            bytes.getbyte(byte_index),
-            bytes.getbyte(byte_index + 1),
-            bytes.getbyte(byte_index + 2),
-            bytes.getbyte(byte_index + 3)
-          )
-          pixel_index += 1
-          byte_index += 4
-        end
+        @pixels = bytes.unpack("N*").map { |pixel| (pixel >> 8) | ((pixel & 0xFF) << 24) }
+      end
+
+      # Big-endian ARGB shifted by one byte reads as RGBA with the next pixel's
+      # alpha, which is the right alpha when every pixel is opaque.
+      def opaque_rgba_bytes
+        argb = @pixels.pack("N*")
+        argb.byteslice(1, argb.bytesize - 1) << 0xFF
       end
 
       def blend_pixel(destination, source)
@@ -173,23 +178,6 @@ module RBGL
         return if color.is_a?(Larb::Color)
 
         raise ArgumentError, "Colors must be Larb::Color values"
-      end
-
-      def packed_color_bytes(format)
-        channel_count = format == :rgb ? 3 : 4
-        bytes = String.new(capacity: @pixels.length * channel_count, encoding: Encoding::BINARY)
-
-        @pixels.each do |pixel|
-          case format
-          when :rgb
-            bytes << red_byte(pixel) << green_byte(pixel) << blue_byte(pixel)
-          when :rgba
-            bytes << red_byte(pixel) << green_byte(pixel) << blue_byte(pixel) << alpha_byte(pixel)
-          when :bgra
-            bytes << blue_byte(pixel) << green_byte(pixel) << red_byte(pixel) << alpha_byte(pixel)
-          end
-        end
-        bytes
       end
 
       def unpack_color(pixel)
