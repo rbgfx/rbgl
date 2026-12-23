@@ -9,6 +9,7 @@
 - Interpolate numeric array attributes on primitives that cross the view frustum instead of snapping to one endpoint.
 - Reject empty textures and P6 samples above the declared maximum, and sample non-finite texture coordinates at 0 instead of raising `FloatDomainError`.
 - Draw lines on the pixels that contain their endpoints. Lines were shifted by up to one pixel and vanished in the last half pixel of the right and bottom edges.
+- Emit the documented `:scroll` event on Wayland and X11. Wayland `:mouse_scroll` and X11 wheel button presses are still reported.
 
 ## 1.0.2 - 2026-09-26
 

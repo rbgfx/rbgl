@@ -7,6 +7,16 @@ module RBGL
   module GUI
     module X11
       class Backend < GUI::Backend
+        # X11 reports each wheel step as a button press without a distance.
+        WHEEL_STEP = 10.0
+        WHEEL_DELTAS = {
+          4 => { dx: 0.0, dy: WHEEL_STEP },
+          5 => { dx: 0.0, dy: -WHEEL_STEP },
+          6 => { dx: WHEEL_STEP, dy: 0.0 },
+          7 => { dx: -WHEEL_STEP, dy: 0.0 }
+        }.freeze
+        private_constant :WHEEL_STEP, :WHEEL_DELTAS
+
         def initialize(width, height, title = "RBGL", env: ENV, reply_timeout: Connection::DEFAULT_REPLY_TIMEOUT)
           super(width, height, title)
           @display = Connection.new(env["DISPLAY"] || ":0", env: env, reply_timeout: reply_timeout)
@@ -102,6 +112,9 @@ module RBGL
 
             event = convert_event(raw_event)
             events << event if event
+            next unless raw_event[:type] == :button_press && WHEEL_DELTAS.key?(raw_event[:button])
+
+            events << Event.new(:scroll, **WHEEL_DELTAS[raw_event[:button]])
           end
 
           events

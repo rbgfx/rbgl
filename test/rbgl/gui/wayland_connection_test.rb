@@ -734,12 +734,29 @@ class WaylandBackendTest < Test::Unit::TestCase
 
     events = backend.poll_events
 
-    assert_equal %i[key_press mouse_move mouse_press mouse_scroll], events.map(&:type)
+    assert_equal %i[key_press mouse_move mouse_press mouse_scroll scroll], events.map(&:type)
     assert_equal :escape, events[0].key
     assert_equal({ depressed: 1 }, events[0].modifiers)
     assert_equal 12.5, events[1].x
     assert_equal 1, events[2].button
     assert_equal(-1.0, events[3].value)
+    assert_equal [0.0, 1.0], [events[4].dx, events[4].dy]
+  end
+
+  test "poll_events reports horizontal scrolling only for its own surface" do
+    backend = RBGL::GUI::Wayland::Backend.allocate
+    backend.instance_variable_set(:@window, { surface: FakeObject.new(10), toplevel: FakeObject.new(33) })
+    backend.instance_variable_set(
+      :@connection,
+      FakeConnection.new([
+        { type: :pointer_axis, surface_id: 10, axis: :horizontal, value: 2.5 },
+        { type: :pointer_axis, surface_id: 11, axis: :horizontal, value: 2.5 }
+      ])
+    )
+
+    scrolls = backend.poll_events.select { |event| event.type == :scroll }
+
+    assert_equal([{ dx: -2.5, dy: 0.0 }], scrolls.map(&:data))
   end
 
   test "close destroys and clears wayland window resources" do

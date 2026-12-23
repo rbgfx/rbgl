@@ -86,7 +86,7 @@ module RBGL
         end
 
         def poll_events
-          @connection.dispatch_pending.filter_map { |event| convert_event(event) }
+          @connection.dispatch_pending.flat_map { |event| [convert_event(event), scroll_event(event)].compact }
         end
 
         def resize(width, height)
@@ -177,6 +177,14 @@ module RBGL
           when :pointer_axis
             Event.new(:mouse_scroll, x: raw[:x], y: raw[:y], axis: raw[:axis], value: raw[:value])
           end
+        end
+
+        # Wayland axis values grow as the view moves; Cocoa deltas grow as the content does.
+        def scroll_event(raw)
+          return unless raw[:type] == :pointer_axis && window_for_event(raw[:surface_id])
+
+          horizontal = raw[:axis] == :horizontal
+          Event.new(:scroll, dx: horizontal ? -raw[:value] : 0.0, dy: horizontal ? 0.0 : -raw[:value])
         end
 
         def window_for_event(object_id)

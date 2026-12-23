@@ -1090,6 +1090,24 @@ class X11BackendTest < Test::Unit::TestCase
     assert_equal 65, events.first.keycode
   end
 
+  test "poll_events reports wheel buttons as portable scroll events" do
+    backend = RBGL::GUI::X11::Backend.allocate
+    display = FakeDisplay.new
+    backend.instance_variable_set(:@display, display)
+    backend.instance_variable_set(:@window, { id: 101, should_close: false })
+    display.set_events((1..7).flat_map do |button|
+      [{ type: :button_press, x: 1, y: 2, button: button }, { type: :button_release, x: 1, y: 2, button: button }]
+    end)
+
+    events = backend.poll_events
+
+    assert_equal (1..7).to_a, events.select { |event| event.type == :mouse_press }.map(&:button)
+    assert_equal(
+      [[0.0, 10.0], [0.0, -10.0], [10.0, 0.0], [-10.0, 0.0]],
+      events.select { |event| event.type == :scroll }.map { |event| [event.dx, event.dy] }
+    )
+  end
+
   test "close destroys and clears the current window" do
     backend = RBGL::GUI::X11::Backend.allocate
     display = FakeDisplay.new

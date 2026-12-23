@@ -118,7 +118,7 @@ window.on(:resize) do |event|
 end
 ```
 
-Supported portable event types include `:key_press`, `:key_release`, `:mouse_press`, `:mouse_release`, `:mouse_move`, `:scroll`, `:focus`, `:blur`, `:resize`, and `:close`. Mouse coordinates use a top-left origin. On Cocoa, key and mouse events include `modifiers`; scroll events provide pixel `dx` and `dy`.
+Supported portable event types include `:key_press`, `:key_release`, `:mouse_press`, `:mouse_release`, `:mouse_move`, `:scroll`, `:focus`, `:blur`, `:resize`, and `:close`. Mouse coordinates use a top-left origin. Scroll events provide `dx` and `dy`; a positive `dy` scrolls up. On Cocoa, key and mouse events include `modifiers`. Only Cocoa reports `:focus` and `:blur`.
 
 `Window#poll_events_raw` returns these normalized events as hashes when a manual loop is more convenient. Resize events
 update the window, context, and backend dimensions without invoking registered event handlers.
