@@ -10,9 +10,8 @@ module RBGL
       end
 
       def method_missing(name, *args)
-        key = normalize_key(name)
-        if args.empty? && @data.key?(key)
-          @data[key]
+        if args.empty? && @data.key?(name)
+          @data[name]
         elsif (writer = writer_key(name))
           self[writer] = args.first
         else
@@ -21,15 +20,15 @@ module RBGL
       end
 
       def respond_to_missing?(name, include_private = false)
-        @data.key?(normalize_key(name)) || !writer_key(name).nil? || super
+        @data.key?(name) || !writer_key(name).nil? || super
       end
 
       def [](key)
-        @data[normalize_key(key)]
+        @data[key.is_a?(Symbol) ? key : normalize_key(key)]
       end
 
       def []=(key, value)
-        @data[normalize_key(key)] = value
+        @data[key.is_a?(Symbol) ? key : normalize_key(key)] = value
       end
 
       def to_h
@@ -48,8 +47,6 @@ module RBGL
       private
 
       def normalize_key(key)
-        return key if key.is_a?(Symbol)
-
         key.to_s.chomp("=").to_sym
       end
 

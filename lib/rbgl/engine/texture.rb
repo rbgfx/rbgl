@@ -223,15 +223,21 @@ module RBGL
       def sample_bilinear(level, x, y)
         x0 = x.floor.to_i
         y0 = y.floor.to_i
-        x1 = x0 + 1
-        y1 = y0 + 1
         fx = x - x0
         fy = y - y0
 
-        c00 = pixel_for_level(level, x0, y0, wrap_s: @wrap_s, wrap_t: @wrap_t)
-        c10 = pixel_for_level(level, x1, y0, wrap_s: @wrap_s, wrap_t: @wrap_t)
-        c01 = pixel_for_level(level, x0, y1, wrap_s: @wrap_s, wrap_t: @wrap_t)
-        c11 = pixel_for_level(level, x1, y1, wrap_s: @wrap_s, wrap_t: @wrap_t)
+        level_width = width_for_level(level)
+        level_height = height_for_level(level)
+        texels = level.zero? ? @data : level_data(level)
+        column0 = wrap_index(x0, level_width, @wrap_s)
+        column1 = wrap_index(x0 + 1, level_width, @wrap_s)
+        row0 = wrap_index(y0, level_height, @wrap_t) * level_width
+        row1 = wrap_index(y0 + 1, level_height, @wrap_t) * level_width
+
+        c00 = texels[row0 + column0]
+        c10 = texels[row0 + column1]
+        c01 = texels[row1 + column0]
+        c11 = texels[row1 + column1]
 
         c0 = c00.lerp(c10, fx)
         c1 = c01.lerp(c11, fx)
