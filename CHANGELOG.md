@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Add `Window#key_down?` for held keys.
+- Add `Window#mouse_down?` and `Window#mouse_position` for dragging and pointing in the render loop.
 - Emit `:focus` and `:blur` on Wayland and X11.
 - Add `button_name` to mouse button events. It is `:left`, `:middle`, or `:right` on every native backend, while the numbers in `button` differ.
 - Print the version with `rbgl --version`, and report every wrong option without a backtrace.

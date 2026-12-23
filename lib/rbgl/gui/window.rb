@@ -6,7 +6,7 @@ require_relative "window/event_dispatcher"
 module RBGL
   module GUI
     class Window
-      attr_reader :context, :backend, :width, :height
+      attr_reader :context, :backend, :width, :height, :mouse_position
 
       def initialize(width:, height:, title: "RBGL", backend: :auto, target_fps: 60, **options)
         @width = width
@@ -16,6 +16,7 @@ module RBGL
         @context = Engine::Context.new(width: width, height: height)
         @backend = build_backend(backend, width: width, height: height, title: title, **options)
         @keys_down = {}
+        @buttons_down = {}
         @event_handlers = Hash.new { |h, k| h[k] = [] }
         @event_dispatcher = EventDispatcher.new(
           backend: @backend,
@@ -107,6 +108,11 @@ module RBGL
         @keys_down.key?(key)
       end
 
+      # Takes a button name, or the native number of a button without a name.
+      def mouse_down?(button)
+        @buttons_down.key?(button)
+      end
+
       def close
         return if @closed
 
@@ -138,7 +144,19 @@ module RBGL
         when :resize then apply_resize(event)
         when :key_press then @keys_down[event[:key]] = true
         when :key_release then @keys_down.delete(event[:key])
-        when :blur then @keys_down.clear
+        when :mouse_press, :mouse_release, :mouse_move then apply_mouse(event)
+        when :blur
+          @keys_down.clear
+          @buttons_down.clear
+        end
+      end
+
+      def apply_mouse(event)
+        @mouse_position = [event[:x], event[:y]].freeze
+        button = event[:button_name] || event[:button]
+        case event.type
+        when :mouse_press then @buttons_down[button] = true
+        when :mouse_release then @buttons_down.delete(button)
         end
       end
 

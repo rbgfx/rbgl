@@ -161,7 +161,7 @@ window.on(:resize) do |event|
 end
 ```
 
-Supported portable event types include `:key_press`, `:key_release`, `:mouse_press`, `:mouse_release`, `:mouse_move`, `:scroll`, `:focus`, `:blur`, `:resize`, and `:close`. Mouse coordinates use a top-left origin. Scroll events provide `dx` and `dy`; a positive `dy` scrolls up. On Cocoa, key and mouse events include `modifiers`.
+Supported portable event types include `:key_press`, `:key_release`, `:mouse_press`, `:mouse_release`, `:mouse_move`, `:scroll`, `:focus`, `:blur`, `:resize`, and `:close`. Mouse coordinates use a top-left origin. Scroll events provide `dx` and `dy`; a positive `dy` scrolls up. The backends of this gem send about 10 for one step of a mouse wheel and smaller values for touchpads, so scale a zoom with `event.dy / 10.0`. The operating system may accelerate fast scrolling. On Cocoa, key and mouse events include `modifiers`.
 
 `:mouse_press` and `:mouse_release` provide `button_name`, which is `:left`, `:middle`, `:right`, or `nil` for any other button. `button` is the native number, and differs between backends: the left button is 0 on Cocoa and 1 on X11 and Wayland.
 
@@ -173,6 +173,29 @@ window.run do |context, delta_time|
   camera_x += speed * delta_time if window.key_down?(:right)
 end
 ```
+
+`Window#mouse_down?` and `Window#mouse_position` do the same for the mouse. This orbits a camera while the left button is held:
+
+```ruby
+yaw = pitch = 0.0
+distance = 5.0
+last = nil
+window.on(:scroll) { |event| distance *= 0.9**(event.dy / 10.0) }
+
+window.run do |context, _delta_time|
+  position = window.mouse_position
+  if last && window.mouse_down?(:left)
+    yaw -= (position[0] - last[0]) * 0.01
+    pitch = (pitch + (position[1] - last[1]) * 0.01).clamp(-1.5, 1.5)
+  end
+  last = position
+
+  eye = Larb::Vec3[Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)] * distance
+  context.set_uniform(:view, Larb::Mat4.look_at(eye, Larb::Vec3.zero, Larb::Vec3.up))
+end
+```
+
+`mouse_down?` takes `:left`, `:middle`, `:right`, or the native number of any other button. `mouse_position` is an `[x, y]` array, or `nil` until the first mouse event. Handle `:mouse_press` to notice clicks that are shorter than one frame.
 
 `Window#poll_events_raw` returns these normalized events as hashes when a manual loop is more convenient. Resize events
 update the window, context, and backend dimensions without invoking registered event handlers.

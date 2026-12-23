@@ -741,6 +741,38 @@ class WindowRunTest < Test::Unit::TestCase
     assert_false window.key_down?(:up)
   end
 
+  test "mouse_down? and mouse_position follow mouse events" do
+    backend = SpyWindowBackend.new(100, 100)
+    window = RBGL::GUI::Window.new(width: 100, height: 100, backend: backend)
+    event = RBGL::GUI::Event
+    process = lambda do |*events|
+      backend.poll_events_result = events
+      window.send(:process_events)
+    end
+    drags = []
+    window.on(:mouse_move) { drags << window.mouse_position if window.mouse_down?(:left) }
+
+    assert_nil window.mouse_position
+    process.call(event.new(:mouse_move, x: 1, y: 2),
+                 event.new(:mouse_press, x: 3, y: 4, button: 0, button_name: :left),
+                 event.new(:mouse_press, x: 3, y: 4, button: 8, button_name: nil),
+                 event.new(:mouse_move, x: 5.5, y: 6))
+    assert_equal [[5.5, 6]], drags
+    assert_equal [true, true, false], [:left, 8, :right].map { |button| window.mouse_down?(button) }
+
+    process.call(event.new(:mouse_release, x: 7, y: 8, button: 0, button_name: :left), event.new(:scroll, dx: 0, dy: 10))
+    assert_equal [false, true], [:left, 8].map { |button| window.mouse_down?(button) }
+    assert_equal [7, 8], window.mouse_position
+
+    process.call(event.new(:blur))
+    assert_false window.mouse_down?(8)
+
+    backend.raw_events = [{ type: :mouse_press, x: 9, y: 10, button: 3, button_name: :right }]
+    window.poll_events_raw
+    assert_true window.mouse_down?(:right)
+    assert_equal [9, 10], window.mouse_position
+  end
+
   test "failed backend resize leaves window and context dimensions unchanged" do
     backend = SpyWindowBackend.new(100, 100)
     backend.poll_events_result = [RBGL::GUI::Event.new(:resize, width: 320, height: 240)]
