@@ -60,4 +60,11 @@ class PipelineTest < Test::Unit::TestCase
     assert_raise(ArgumentError) { pipeline.depth_test = :yes }
     assert_raise(ArgumentError) { pipeline.depth_write = nil }
   end
+
+  test "point_size defaults to one pixel and must be a positive integer" do
+    pipeline = RBGL::Engine::Pipeline.new
+
+    assert_equal 1, pipeline.point_size
+    [0, -1, 1.5, nil].each { |size| assert_raise(ArgumentError) { pipeline.point_size = size } }
+  end
 end

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Add `discard` to fragment shaders.
+- Add `Pipeline#point_size` for drawing points larger than one pixel.
 - Saturate non-finite shader colors instead of raising `FloatDomainError`: infinities clamp to the channel limits and NaN becomes 0.
 - Convert framebuffers to RGBA, BGRA, PPM, and BMP faster, and scale high-DPI Cocoa frames faster.
 - Rasterize triangles faster. Fragments that fail the depth test no longer run the fragment shader.

@@ -100,6 +100,16 @@ window = RBGL::GUI::Window.new(
 
 `:auto` chooses Cocoa on macOS and prefers Wayland before X11 on Linux. You can select `:cocoa`, `:wayland`, or `:x11` explicitly.
 
+## Points
+
+`Pipeline#point_size=` sets the width and height in pixels of primitives drawn with `:points`. The default is 1.
+
+```ruby
+pipeline.point_size = 4
+context.bind_pipeline(pipeline)
+context.draw_arrays(:points, 0, particles.vertex_count)
+```
+
 ## Fragment discard
 
 Call `discard` in a fragment stage to drop the fragment. Neither color nor depth is written, so cut-out sprites work without sorting:

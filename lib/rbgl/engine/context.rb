@@ -192,6 +192,7 @@ module RBGL
           clipped,
           @pipeline.fragment_shader,
           @uniforms,
+          size: @pipeline.point_size,
           depth_test: @pipeline.depth_test,
           depth_write: @pipeline.depth_write,
           blend_mode: @pipeline.blend_mode

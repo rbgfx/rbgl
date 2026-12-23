@@ -419,6 +419,20 @@ class ContextTest < Test::Unit::TestCase
     end
   end
 
+  test "point_size sets the footprint of drawn points" do
+    @pipeline.point_size = 4
+    @ctx.bind_pipeline(@pipeline)
+    @ctx.bind_vertex_buffer(
+      RBGL::Engine::VertexBuffer.from_array(
+        RBGL::Engine::VertexLayout.position_color, [{ position: Larb::Vec3.new(0, 0, 0), color: Larb::Color.white }]
+      )
+    )
+
+    @ctx.draw_arrays(:points, 0, 1)
+
+    assert_equal 16, colored_pixel_count
+  end
+
   private
 
   def setup_triangle

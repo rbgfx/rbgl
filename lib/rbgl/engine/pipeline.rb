@@ -7,7 +7,7 @@ module RBGL
       VALID_BLEND_MODES = %i[none alpha].freeze
 
       attr_accessor :vertex_shader, :fragment_shader
-      attr_reader :depth_test, :depth_write, :cull_mode, :blend_mode
+      attr_reader :depth_test, :depth_write, :cull_mode, :blend_mode, :point_size
 
       def initialize
         @vertex_shader = nil
@@ -16,6 +16,7 @@ module RBGL
         self.depth_write = true
         self.cull_mode = :back
         self.blend_mode = :none
+        self.point_size = 1
       end
 
       def self.create(&block)
@@ -46,6 +47,14 @@ module RBGL
 
       def blend_mode=(value)
         @blend_mode = validate_enum!(:blend_mode, value, VALID_BLEND_MODES)
+      end
+
+      def point_size=(value)
+        unless value.is_a?(Integer) && value.positive?
+          raise ArgumentError, "point_size must be a positive Integer"
+        end
+
+        @point_size = value
       end
 
       private
