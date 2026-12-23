@@ -132,9 +132,22 @@ module RBGL
           start_value + ((finish_value - start_value) * t)
         when Larb::Vec2, Larb::Vec3, Larb::Vec4, Larb::Color
           start_value.lerp(finish_value, t)
+        when Array
+          return nearest_value(start_value, finish_value, t) unless numeric_arrays?(start_value, finish_value)
+
+          start_value.zip(finish_value).map { |start, finish| start + ((finish - start) * t) }
         else
-          t < 0.5 ? start_value : finish_value
+          nearest_value(start_value, finish_value, t)
         end
+      end
+
+      def nearest_value(start_value, finish_value, t)
+        t < 0.5 ? start_value : finish_value
+      end
+
+      def numeric_arrays?(start_value, finish_value)
+        finish_value.is_a?(Array) && start_value.size == finish_value.size &&
+          start_value.all?(Numeric) && finish_value.all?(Numeric)
       end
 
       def signed_distance(vertex, plane)

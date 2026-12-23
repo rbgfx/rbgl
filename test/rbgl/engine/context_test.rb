@@ -356,6 +356,35 @@ class ContextTest < Test::Unit::TestCase
     assert_in_delta 0.5, color.b, 1.0 / 255
   end
 
+  test "clipped primitives interpolate array attributes" do
+    layout = RBGL::Engine::VertexLayout.new do
+      attribute :position, 4
+      attribute :weights, 5
+    end
+    vertices = [[-1.0, -0.5], [3.0, -0.5], [-1.0, 0.5]].map do |x, y|
+      { position: Larb::Vec4.new(x, y, 0.0, 1.0), weights: [(x + 1.0) / 4.0, 0, 0, 0, 0] }
+    end
+    pipeline = RBGL::Engine::Pipeline.create do
+      vertex do |input, _uniforms, output|
+        output.position = input.position
+        output.weights = input.weights
+      end
+      fragment { |input, _uniforms, output| output.color = Larb::Color.new(input.weights[0], 0.0, 0.0, 1.0) }
+    end
+    pipeline.cull_mode = :none
+    @ctx.bind_pipeline(pipeline)
+    @ctx.bind_vertex_buffer(RBGL::Engine::VertexBuffer.from_array(layout, vertices))
+
+    { triangles: [70, 3], lines: [75, 2] }.each do |mode, (row, count)|
+      @ctx.clear
+      @ctx.draw_arrays(mode, 0, count)
+
+      [10, 50, 90].each do |x|
+        assert_in_delta x / 200.0, @ctx.framebuffer.get_pixel(x, row).r, 0.01, mode.to_s
+      end
+    end
+  end
+
   private
 
   def setup_triangle

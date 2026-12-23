@@ -6,6 +6,7 @@
 - Convert framebuffers to RGBA, BGRA, PPM, and BMP faster, and scale high-DPI Cocoa frames faster.
 - Rasterize triangles faster. Fragments that fail the depth test no longer run the fragment shader.
 - Read shader inputs and sample linear textures faster.
+- Interpolate numeric array attributes on primitives that cross the view frustum instead of snapping to one endpoint.
 
 ## 1.0.2 - 2026-09-26
 
