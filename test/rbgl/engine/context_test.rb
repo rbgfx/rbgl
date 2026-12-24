@@ -24,6 +24,16 @@ class ContextTest < Test::Unit::TestCase
     assert_kind_of RBGL::Engine::Rasterizer, @ctx.rasterizer
   end
 
+  test "drawing names a missing pipeline stage" do
+    @ctx.bind_vertex_buffer(@vb)
+    { vertex: "fragment", fragment: "vertex" }.each do |given, missing|
+      @ctx.bind_pipeline(RBGL::Engine::Pipeline.create { public_send(given) { |_input, _uniforms, _output| nil } })
+
+      error = assert_raise(RuntimeError) { @ctx.draw_arrays(:triangles, 0, 0) }
+      assert_equal "The pipeline has no #{missing} stage", error.message
+    end
+  end
+
   test "width returns framebuffer width" do
     assert_equal 100, @ctx.width
   end

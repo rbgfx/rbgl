@@ -77,6 +77,8 @@ module RBGL
 
       def validate_draw_state!(indexed: false)
         raise "No pipeline bound" unless @pipeline
+        raise "The pipeline has no vertex stage" unless @pipeline.vertex_shader
+        raise "The pipeline has no fragment stage" unless @pipeline.fragment_shader
         raise "No vertex buffer bound" unless @vertex_buffer
         raise "No index buffer bound" if indexed && !@index_buffer
       end

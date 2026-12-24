@@ -9,6 +9,7 @@
 - Fill every pixel on an edge that two triangles share exactly once. Rounding errors left single pixels empty, or drew them twice, where such an edge ran through the centers of pixels. Triangle corners now lie on a grid of 1/4096 pixel, so colors in an image can differ by one step from earlier versions.
 - Add the blend mode `:add` for fire, sparks, and other light.
 - Keep the color of translucent pixels that are drawn with `blend_mode = :alpha` on a transparent background. They were too dark in PNG files. Pictures with an opaque background stay the same.
+- Name the missing stage when a pipeline without a vertex or fragment stage draws.
 
 ## 1.1.0 - 2026-12-24
 
