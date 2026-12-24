@@ -172,7 +172,17 @@ module RBGL
           @height ? @height - 1 - y : y
         end
 
-        def scale_pixels(bytes, source_width, source_height, target_width, target_height)
+        # Scaling costs more than the conversion, so a still picture reuses it as well.
+        def scale_pixels(bytes, *dimensions)
+          source, source_dimensions, scaled = @scaling
+          return scaled if source_dimensions == dimensions && source == bytes
+
+          scaled = scale_rows(bytes, *dimensions).freeze
+          @scaling = [bytes.dup, dimensions, scaled].freeze
+          scaled
+        end
+
+        def scale_rows(bytes, source_width, source_height, target_width, target_height)
           columns = Array.new(target_width) { |x| x * source_width / target_width }
           scaled = String.new(capacity: target_width * target_height * 4, encoding: Encoding::BINARY)
           row = nil

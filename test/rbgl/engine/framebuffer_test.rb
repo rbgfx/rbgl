@@ -327,4 +327,62 @@ class FramebufferTest < Test::Unit::TestCase
     assert_equal 255, bytes[2]
     assert_equal 255, bytes[3]
   end
+
+  test "converted bytes follow every way to change a pixel" do
+    red = Larb::Color.red
+    glass = Larb::Color.rgba(0.0, 1.0, 0.0, 0.5)
+    context = RBGL::Engine::Context.new(width: 4, height: 4)
+    context.bind_pipeline(
+      RBGL::Engine::Pipeline.create do
+        vertex { |input, _uniforms, output| output.position = input.position.to_vec4 }
+        fragment { |_input, _uniforms, output| output.color = Larb::Color.blue }
+      end.tap { |pipeline| pipeline.cull_mode = :none }
+    )
+    corners = [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5]].map { |x, y| { position: Larb::Vec3[x, y, 0] } }
+    context.bind_vertex_buffer(RBGL::Engine::VertexBuffer.from_array(RBGL::Engine::VertexLayout.position_only, corners))
+    context.bind_index_buffer(RBGL::Engine::IndexBuffer.new([0, 1, 2]))
+    fb = context.framebuffer
+    shared = fb.dup
+
+    {
+      "set_pixel" => -> { fb.set_pixel(3, 3, red) },
+      "write_pixel" => -> { fb.write_pixel(3, 3, red, 0.5) },
+      "blended write_pixel" => -> { fb.write_pixel(3, 3, glass, 0.5, blend_mode: :alpha) },
+      "clear" => -> { fb.clear(color: red) },
+      "clear_color" => -> { fb.clear_color(glass) },
+      "context clear" => -> { context.clear(color: red) },
+      "triangles" => -> { context.draw_arrays(:triangles, 0, 3) },
+      "indexed triangles" => -> { context.draw_elements(:triangles, 3) },
+      "lines" => -> { context.draw_arrays(:lines, 0, 2) },
+      "points" => -> { context.draw_arrays(:points, 0, 1) },
+      "a copy that shares the pixels" => -> { shared.set_pixel(3, 3, red) },
+      "the pixel array" => -> { fb.instance_variable_get(:@pixels)[15] = 0xFF010203 }
+    }.each do |name, change|
+      fb.clear
+      %i[to_rgba_bytes to_bgra_bytes].each do |format|
+        fb.clear
+        before = fb.public_send(format)
+        assert_equal before, fb.public_send(format), name
+        change.call
+        rgba = fb.color_buffer.flat_map { |color| color.to_a.map { |value| (value * 255).round } }
+        expected = format == :to_rgba_bytes ? rgba : rgba.each_slice(4).flat_map { |r, g, b, a| [b, g, r, a] }
+        assert_not_equal before, fb.public_send(format), name
+        assert_equal expected, fb.public_send(format).bytes, name
+      end
+    end
+
+    fb.clear(color: red)
+    fb.to_rgba_bytes
+    context.resize(width: 2, height: 8)
+    assert_equal [0, 0, 0, 255] * 16, fb.to_rgba_bytes.bytes
+  end
+
+  test "converted bytes belong to the caller" do
+    bytes = @fb.to_rgba_bytes
+    bytes.clear
+    @fb.to_rgba_bytes.setbyte(0, 9)
+
+    assert_equal [0, 0, 0, 255] * 100, @fb.to_rgba_bytes.bytes
+    assert_equal 400, @fb.freeze.to_bgra_bytes.bytesize
+  end
 end

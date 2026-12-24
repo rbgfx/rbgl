@@ -186,6 +186,39 @@ class CocoaBackendTest < Test::Unit::TestCase
     assert_equal [a, c].join, backend.send(:scale_pixels, [a, b, c, d].join, 2, 2, 1, 2)
   end
 
+  test "a still picture is presented every time, and a changed one or a new size is scaled again" do
+    size = [4, 2]
+    sent = []
+    metaco = Module.new
+    metaco.define_singleton_method(:set_pixels) { |_handle, bytes, width, height| sent << [bytes.unpack("N*"), width, height] }
+    metaco.define_singleton_method(:present) { |_handle| nil }
+    metaco.define_singleton_method(:framebuffer_size) { |_handle| size }
+
+    with_metaco(metaco) do |backend|
+      framebuffer = RBGL::Engine::Framebuffer.new(2, 1)
+      backend.resize(2, 1)
+      2.times { backend.present(framebuffer) }
+      framebuffer.set_pixel(1, 0, Larb::Color.red)
+      backend.present(framebuffer)
+      size = [2, 4]
+      backend.resize(2, 1)
+      backend.present(framebuffer)
+      size = [4, 2]
+      backend.resize(2, 1)
+      rgba = "\0\0\0\xFF".b * 2
+      backend.set_pixels(rgba, 2, 1)
+      rgba.setbyte(0, 0xFF)
+      backend.set_pixels(rgba, 2, 1)
+    end
+
+    black = 0x000000FF
+    red = 0xFF0000FF
+    assert_equal [
+      [[black] * 8, 4, 2], [[black] * 8, 4, 2], [[black, black, red, red] * 2, 4, 2], [[black, red] * 4, 2, 4],
+      [[black] * 8, 4, 2], [[red, red, black, black] * 2, 4, 2]
+    ], sent
+  end
+
   test "key mapper preserves unknown Cocoa key codes" do
     assert_equal 999, RBGL::GUI::Cocoa::KeyMapper.key(999)
   end

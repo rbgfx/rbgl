@@ -19,6 +19,7 @@
 - Add `Pipeline#point_size` for drawing points larger than one pixel.
 - Saturate non-finite shader colors instead of raising `FloatDomainError`: infinities clamp to the channel limits and NaN becomes 0.
 - Convert framebuffers to RGBA, BGRA, PPM, and BMP faster, and scale high-DPI Cocoa frames faster.
+- Present an unchanged picture without converting and scaling its pixels again. Programs that keep drawing the same frame use far less CPU time.
 - Rasterize triangles faster. Fragments that fail the depth test no longer run the fragment shader.
 - Read shader inputs and sample linear textures faster.
 - Access and interpolate shader attributes, clip triangles, and call `min` and `max` with numbers faster.

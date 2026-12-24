@@ -130,16 +130,30 @@ module RBGL
       end
 
       def to_rgba_bytes
-        return opaque_rgba_bytes if @pixels.min >= OPAQUE_BLACK
+        convert_once(:rgba) do |pixels|
+          next opaque_rgba_bytes(pixels) if pixels.min >= OPAQUE_BLACK
 
-        @pixels.map { |pixel| ((pixel & 0xFFFFFF) << 8) | (pixel >> 24) }.pack("N*")
+          pixels.map { |pixel| ((pixel & 0xFFFFFF) << 8) | (pixel >> 24) }.pack("N*")
+        end
       end
 
       def to_bgra_bytes
-        @pixels.pack("V*")
+        convert_once(:bgra) { |pixels| pixels.pack("V*") }
       end
 
       private
+
+      # A window presents a still picture again and again. Comparing the pixels finds every change, wherever it comes
+      # from, and takes at most 2% of the time of a conversion.
+      def convert_once(format)
+        converted_format, converted_pixels, bytes = @conversion
+        return bytes.dup if converted_format == format && converted_pixels == @pixels
+
+        pixels = @pixels.dup
+        bytes = yield(pixels)
+        @conversion = [format, pixels, bytes].freeze unless frozen?
+        bytes.dup
+      end
 
       def validate_depth!(depth)
         return if depth.is_a?(Numeric) && depth.real? && (depth.finite? || depth == Float::INFINITY)
@@ -175,8 +189,8 @@ module RBGL
 
       # Big-endian ARGB shifted by one byte reads as RGBA with the next pixel's
       # alpha, which is the right alpha when every pixel is opaque.
-      def opaque_rgba_bytes
-        argb = @pixels.pack("N*")
+      def opaque_rgba_bytes(pixels)
+        argb = pixels.pack("N*")
         argb.byteslice(1, argb.bytesize - 1) << 0xFF
       end
 
