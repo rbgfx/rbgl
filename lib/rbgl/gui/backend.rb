@@ -70,6 +70,18 @@ module RBGL
       def cursor_visible=(_value)
       end
 
+      def clipboard_available?
+        false
+      end
+
+      def clipboard_text
+        raise BackendUnavailable, "This backend cannot use the clipboard"
+      end
+
+      def clipboard_text=(_text)
+        raise BackendUnavailable, "This backend cannot use the clipboard"
+      end
+
       def set_pixels(buffer, width, height)
         bytes = validate_rgba_buffer(buffer, width, height)
         present(Engine::Framebuffer.from_rgba_bytes(width, height, bytes))

@@ -119,6 +119,32 @@ class CocoaBackendTest < Test::Unit::TestCase
     end
   end
 
+  test "the clipboard of a window reaches metaco" do
+    text = nil
+    metaco = Module.new
+    metaco.define_singleton_method(:clipboard_text) { text }
+    metaco.define_singleton_method(:clipboard_text=) { |value| text = value }
+
+    with_metaco(metaco) do |backend|
+      window = RBGL::GUI::Window.new(width: 1, height: 1, backend: backend)
+      assert_true window.clipboard_available?
+      assert_nil window.clipboard_text
+      window.clipboard_text = "copied"
+      assert_equal ["copied", "copied"], [text, window.clipboard_text]
+    end
+  end
+
+  test "the clipboard fails clearly with an older metaco and on other backends" do
+    with_metaco(Module.new) do |cocoa|
+      [cocoa, RBGL::GUI::Backend.new(1, 1)].each do |backend|
+        window = RBGL::GUI::Window.new(width: 1, height: 1, backend: backend)
+        assert_false window.clipboard_available?
+        assert_raise(RBGL::GUI::BackendUnavailable) { window.clipboard_text }
+        assert_raise(RBGL::GUI::BackendUnavailable) { window.clipboard_text = "copied" }
+      end
+    end
+  end
+
   test "wait_events sleeps in metaco and keeps the events for poll_events" do
     results = [[], [], [{ type: :key_press, key: 0 }], [{ type: :key_release, key: 0 }]]
     timeouts = []
@@ -167,8 +193,10 @@ class CocoaBackendTest < Test::Unit::TestCase
   private
 
   def with_metaco(replacement)
-    original = Object.const_get(:Metaco) if Object.const_defined?(:Metaco)
-    Object.send(:remove_const, :Metaco) if original
+    # RLSL registers an autoload, which fails where metaco is not installed.
+    autoload_path = Object.autoload?(:Metaco)
+    original = Object.const_get(:Metaco) if autoload_path.nil? && Object.const_defined?(:Metaco)
+    Object.send(:remove_const, :Metaco) if autoload_path || original
     Object.const_set(:Metaco, replacement)
     backend = RBGL::GUI::Cocoa::Backend.allocate
     backend.instance_variable_set(:@handle, Object.new)
@@ -176,5 +204,6 @@ class CocoaBackendTest < Test::Unit::TestCase
   ensure
     Object.send(:remove_const, :Metaco)
     Object.const_set(:Metaco, original) if original
+    Object.autoload(:Metaco, autoload_path) if autoload_path
   end
 end

@@ -106,6 +106,20 @@ module RBGL
           Metaco.window_set_cursor_visible(@handle, value)
         end
 
+        def clipboard_available?
+          Metaco.respond_to?(:clipboard_text)
+        end
+
+        def clipboard_text
+          require_metaco_method(:clipboard_text, "The clipboard", newer_than: "0.4.0")
+          Metaco.clipboard_text
+        end
+
+        def clipboard_text=(text)
+          require_metaco_method(:clipboard_text=, "The clipboard", newer_than: "0.4.0")
+          Metaco.clipboard_text = text
+        end
+
         def metal_available?
           return false unless @handle
 
@@ -118,10 +132,10 @@ module RBGL
 
         private
 
-        def require_metaco_method(name, feature)
+        def require_metaco_method(name, feature, newer_than: "0.3.0")
           return if Metaco.respond_to?(name)
 
-          raise BackendUnavailable, "#{feature} requires a metaco version newer than 0.3.0"
+          raise BackendUnavailable, "#{feature} requires a metaco version newer than #{newer_than}"
         end
 
         def convert_event(raw)

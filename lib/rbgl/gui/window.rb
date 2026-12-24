@@ -105,6 +105,20 @@ module RBGL
         @backend.cursor_visible = value
       end
 
+      # Tells whether this window can read and write the clipboard of the system.
+      def clipboard_available?
+        @backend.clipboard_available?
+      end
+
+      # Returns the text on the clipboard, or nil if it holds no text.
+      def clipboard_text
+        @backend.clipboard_text
+      end
+
+      def clipboard_text=(text)
+        @backend.clipboard_text = text
+      end
+
       def should_close?
         @backend.should_close?
       end

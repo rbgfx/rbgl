@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-750014.svg" alt="License"></a>
 </p>
 
-[Features](#features) · [Installation](#installation) · [Quick Start](#quick-start) · [3D scenes](#3d-scenes) · [Events](#events) · [File Backend](#file-backend)
+[Features](#features) · [Installation](#installation) · [Quick Start](#quick-start) · [3D scenes](#3d-scenes) · [Events](#events) · [Clipboard](#clipboard) · [File Backend](#file-backend)
 
 ***
 
@@ -278,6 +278,21 @@ The switch sends a `:resize` event, and the framebuffer grows to the size of the
 - Cocoa requires a metaco version newer than 0.3.0. The setters raise `RBGL::GUI::BackendUnavailable` with an older one.
 - On Wayland, a cursor that you show again appears at once only if the compositor supports the `cursor-shape-v1` protocol. Otherwise it may stay hidden until the pointer leaves the window.
 - The file backend and other backends without a screen ignore both settings, and `fullscreen?` stays `false`.
+
+## Clipboard
+
+`Window#clipboard_text` returns the text that the user copied, or `nil` if the clipboard holds no text, and `Window#clipboard_text=` copies text:
+
+```ruby
+window.on(:key_press) do |event|
+  next unless window.clipboard_available? && event.modifiers.include?(:command)
+
+  window.clipboard_text = "Copied from RBGL" if event.key == :c
+  puts window.clipboard_text if event.key == :v
+end
+```
+
+The clipboard works on Cocoa with a metaco version newer than 0.4.0. Elsewhere `clipboard_available?` is `false`, and both methods raise `RBGL::GUI::BackendUnavailable`.
 
 ## Raw RGBA pixels
 
