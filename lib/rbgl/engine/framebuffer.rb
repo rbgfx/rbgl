@@ -74,7 +74,10 @@ module RBGL
         idx = (y * @width) + x
         return false if depth_test && depth >= @depth_buffer[idx]
 
-        @pixels[idx] = blend_mode == :alpha ? blend_pixel(@pixels[idx], color) : pack_color(color)
+        @pixels[idx] = case blend_mode
+                       when :alpha, :add then blend_pixel(@pixels[idx], color, blend_mode)
+                       else pack_color(color)
+                       end
         @depth_buffer[idx] = depth if depth_write
         true
       end
@@ -230,15 +233,32 @@ module RBGL
         argb.byteslice(1, argb.bytesize - 1) << 0xFF
       end
 
-      def blend_pixel(destination, source)
+      def blend_pixel(destination, source, blend_mode)
         validate_color!(source)
         alpha = source.a
-        inv_alpha = 1.0 - alpha
+        kept = blend_mode == :add ? 1.0 : 1.0 - alpha
+        return blend_transparent_pixel(destination, source, alpha, kept) if destination < OPAQUE_BLACK
+
         pack_bytes(
-          color_byte((source.r * alpha) + ((red_byte(destination) / 255.0) * inv_alpha)),
-          color_byte((source.g * alpha) + ((green_byte(destination) / 255.0) * inv_alpha)),
-          color_byte((source.b * alpha) + ((blue_byte(destination) / 255.0) * inv_alpha)),
-          color_byte(alpha + ((alpha_byte(destination) / 255.0) * inv_alpha))
+          color_byte((source.r * alpha) + ((red_byte(destination) / 255.0) * kept)),
+          color_byte((source.g * alpha) + ((green_byte(destination) / 255.0) * kept)),
+          color_byte((source.b * alpha) + ((blue_byte(destination) / 255.0) * kept)),
+          color_byte(alpha + kept)
+        )
+      end
+
+      # Pixels store the color itself, not its product with alpha, so both colors count by the part they cover.
+      def blend_transparent_pixel(destination, source, alpha, kept)
+        kept *= alpha_byte(destination) / 255.0
+        covered = alpha + kept
+        return destination unless covered.positive?
+
+        scale = 1.0 / [covered, 1.0].min
+        pack_bytes(
+          color_byte(((source.r * alpha) + ((red_byte(destination) / 255.0) * kept)) * scale),
+          color_byte(((source.g * alpha) + ((green_byte(destination) / 255.0) * kept)) * scale),
+          color_byte(((source.b * alpha) + ((blue_byte(destination) / 255.0) * kept)) * scale),
+          color_byte(covered)
         )
       end
 

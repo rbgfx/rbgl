@@ -4,7 +4,7 @@ module RBGL
   module Engine
     class Pipeline
       VALID_CULL_MODES = %i[none front back].freeze
-      VALID_BLEND_MODES = %i[none alpha].freeze
+      VALID_BLEND_MODES = %i[none alpha add].freeze
 
       attr_accessor :vertex_shader, :fragment_shader
       attr_reader :depth_test, :depth_write, :cull_mode, :blend_mode, :point_size

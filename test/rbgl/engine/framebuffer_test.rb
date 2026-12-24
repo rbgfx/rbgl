@@ -174,6 +174,31 @@ class FramebufferTest < Test::Unit::TestCase
     assert_equal Float::INFINITY, @fb.get_depth(5, 5)
   end
 
+  test "blending on a transparent pixel keeps the color" do
+    @fb.clear(color: Larb::Color.transparent)
+    %i[alpha add].each_with_index do |blend_mode, x|
+      @fb.write_pixel(x, 0, Larb::Color.new(1.0, 0.2, 0.0, 0.4), 0.5, blend_mode: blend_mode)
+
+      assert_equal [255, 51, 0, 102], @fb.get_pixel(x, 0).to_bytes
+    end
+  end
+
+  test "alpha blending weighs a translucent background by its alpha" do
+    @fb.clear(color: Larb::Color.new(0.0, 0.0, 1.0, 0.4))
+    @fb.write_pixel(0, 0, Larb::Color.new(1.0, 0.0, 0.0, 0.5), 0.5, blend_mode: :alpha)
+    @fb.write_pixel(1, 0, Larb::Color.new(1.0, 0.0, 0.0, 0.0), 0.5, blend_mode: :alpha)
+
+    assert_equal [182, 0, 73, 179], @fb.get_pixel(0, 0).to_bytes
+    assert_equal [0, 0, 255, 102], @fb.get_pixel(1, 0).to_bytes
+  end
+
+  test "additive blending brightens the existing color" do
+    @fb.clear(color: Larb::Color.new(0.2, 0.4, 0.8, 1.0))
+    2.times { @fb.write_pixel(0, 0, Larb::Color.new(0.4, 0.0, 1.0, 0.5), 0.5, depth_test: false, blend_mode: :add) }
+
+    assert_equal [153, 102, 255, 255], @fb.get_pixel(0, 0).to_bytes
+  end
+
   test "write_pixel can alpha blend with existing color" do
     red = Larb::Color.new(1.0, 0.0, 0.0, 1.0)
     blue = Larb::Color.new(0.0, 0.0, 1.0, 0.5)
