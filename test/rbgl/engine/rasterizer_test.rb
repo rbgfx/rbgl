@@ -168,6 +168,24 @@ class RasterizerTest < Test::Unit::TestCase
     assert_equal framebuffer.get_pixel(1, 0).r, framebuffer.get_pixel(1, 1).r
   end
 
+  test "triangles around a point leave no gap" do
+    framebuffer = RBGL::Engine::Framebuffer.new(10, 10)
+    rasterizer = RBGL::Engine::Rasterizer.new(framebuffer)
+    center = create_vertex(-0.8, -0.4, 0.0)
+    corners = [[-1.0, 1.0], [1.0, 1.0], [1.0, -1.0], [-1.0, -1.0]].map { |x, y| create_vertex(x, y, 0.0) }
+    shaded = 0
+    counting_shader = RBGL::Engine::FragmentShader.new { |_input, _uniforms, _output| shaded += 1 }
+
+    4.times do |side|
+      rasterizer.rasterize_triangle(
+        center, corners[side], corners[(side + 1) % 4], counting_shader, @uniforms, depth_test: false
+      )
+    end
+
+    assert_equal 100, shaded
+    assert_equal 100, framebuffer.color_buffer.count { |color| color.r == 1.0 }
+  end
+
   test "hidden triangle fragments are not shaded" do
     near = [create_vertex(0.0, 0.5, -0.5), create_vertex(-0.5, -0.5, -0.5), create_vertex(0.5, -0.5, -0.5)]
     far = [create_vertex(0.0, 0.5, 0.5), create_vertex(-0.5, -0.5, 0.5), create_vertex(0.5, -0.5, 0.5)]

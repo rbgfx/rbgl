@@ -5,7 +5,10 @@ module RBGL
     class Rasterizer
       class TriangleRenderer
         SMALLEST_POSITIVE_WEIGHT = 0.0.next_float
-        private_constant :SMALLEST_POSITIVE_WEIGHT
+        # Edge values of corners on this grid are exact in images of up to 16384 pixels per side. Without rounding errors,
+        # the triangles on both sides of an edge agree on every pixel center.
+        STEPS_PER_PIXEL = 4096.0
+        private_constant :SMALLEST_POSITIVE_WEIGHT, :STEPS_PER_PIXEL
 
         def initialize(framebuffer, interpolator:, viewport_transform:, edge_function:)
           @framebuffer = framebuffer
@@ -15,9 +18,9 @@ module RBGL
         end
 
         def rasterize(v0, v1, v2, fragment_shader, uniforms, state)
-          p0 = @viewport_transform.call(v0[:position])
-          p1 = @viewport_transform.call(v1[:position])
-          p2 = @viewport_transform.call(v2[:position])
+          p0 = screen_position(v0)
+          p1 = screen_position(v1)
+          p2 = screen_position(v2)
 
           area = @edge_function.call(p0, p1, p2)
           return if area.abs < 1e-10
@@ -119,6 +122,15 @@ module RBGL
         end
 
         private
+
+        def screen_position(vertex)
+          point = @viewport_transform.call(vertex[:position])
+          Larb::Vec3.new(
+            (point.x * STEPS_PER_PIXEL).round / STEPS_PER_PIXEL,
+            (point.y * STEPS_PER_PIXEL).round / STEPS_PER_PIXEL,
+            point.z
+          )
+        end
 
         def bounds(p0, p1, p2)
           min_x = [p0.x, p1.x, p2.x].min.floor.clamp(0, @framebuffer.width - 1)

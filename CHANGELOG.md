@@ -6,6 +6,7 @@
 - Support `Window#clipboard_text`, `Window#clipboard_text=`, and `Window#clipboard_available?` on X11.
 - Emit `:file_drop` with the paths of files that the user drops on a Cocoa window, with a metaco version newer than 0.5.0.
 - Report the right vertical mouse position on Cocoa for events that arrive together with a new window size.
+- Fill every pixel on an edge that two triangles share exactly once. Rounding errors left single pixels empty, or drew them twice, where such an edge ran through the centers of pixels. Triangle corners now lie on a grid of 1/4096 pixel, so colors in an image can differ by one step from earlier versions.
 
 ## 1.1.0 - 2026-12-24
 
