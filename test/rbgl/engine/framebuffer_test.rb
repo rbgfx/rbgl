@@ -278,6 +278,36 @@ class FramebufferTest < Test::Unit::TestCase
     assert ppm.start_with?("P6\n10 10\n255\n")
   end
 
+  test "downsample averages the colors of each block" do
+    rows = [
+      [0xFF000000, 0xFFFFFFFF, 0xFF0A141E, 0xFF0A141E],
+      [0xFF000000, 0xFFFFFFFF, 0xFF0A141E, 0xFF0A141F]
+    ]
+    fb = RBGL::Engine::Framebuffer.from_bgra_bytes(4, 2, rows.flatten.pack("V*"))
+
+    half = fb.downsample
+    assert_equal [2, 1], [half.width, half.height]
+    assert_equal [0xFF808080, 0xFF0A141E], half.to_bgra_bytes.unpack("V*")
+    assert_equal fb.to_bgra_bytes, fb.downsample(1).to_bgra_bytes
+    assert_equal rows.flatten, fb.to_bgra_bytes.unpack("V*")
+
+    tall = RBGL::Engine::Framebuffer.from_bgra_bytes(3, 6, ([0xFF000000] * 9 + [0xFF0000FF] * 9).pack("V*"))
+    assert_equal [0xFF000000, 0xFF0000FF], tall.downsample(3).to_bgra_bytes.unpack("V*")
+  end
+
+  test "downsample keeps the color of an edge next to transparent pixels" do
+    pixels = [0xFFFF0000, 0x00000000, 0x00FFFFFF, 0xFFFF0000, 0x00123456, 0, 0, 0]
+    fb = RBGL::Engine::Framebuffer.from_bgra_bytes(2, 4, pixels.pack("V*"))
+
+    assert_equal [0x80FF0000, 0], fb.downsample.to_bgra_bytes.unpack("V*")
+  end
+
+  test "downsample rejects factors that do not divide the image" do
+    [0, -1, 1.5, "2", nil].each { |factor| assert_raise(ArgumentError) { @fb.downsample(factor) } }
+    error = assert_raise(ArgumentError) { @fb.downsample(3) }
+    assert_equal "Cannot downsample 10x10 by 3: both sides must be multiples of it", error.message
+  end
+
   test "write saves the format that the extension names" do
     @fb.set_pixel(3, 0, Larb::Color.new(1.0, 0.0, 0.0, 1.0))
     Dir.mktmpdir do |directory|

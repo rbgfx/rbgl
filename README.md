@@ -162,6 +162,33 @@ end
 
 Shaders run in Ruby for every pixel. Start programs with `ruby --yjit` to render about twice as fast.
 
+## Smooth edges
+
+Triangles have jagged edges, and fine textures flicker in the distance. To smooth both, render the image larger and shrink it with `Framebuffer#downsample`. This example renders 400x400 pixels and saves an image of 200x200:
+
+<!-- rbgl-doctest: smooth -->
+```ruby
+require "rbgl"
+
+include Larb
+include RBGL::Engine
+
+pipeline = Pipeline.create do
+  vertex { |input, _uniforms, output| output.position = input.position.to_vec4 }
+  fragment { |_input, _uniforms, output| output.color = Color.from_hex("#f0c850") }
+end
+corners = [[0.0, 0.8], [-0.7, -0.5], [0.8, -0.3]].map { |x, y| { position: Vec3[x, y, 0.0] } }
+
+context = Context.new(width: 400, height: 400)
+context.clear(color: Color.from_hex("#101827"))
+context.bind_pipeline(pipeline)
+context.bind_vertex_buffer(VertexBuffer.from_array(VertexLayout.position_only, corners))
+context.draw_arrays(:triangles, 0, 3)
+context.framebuffer.downsample(2).write("smooth.png")
+```
+
+The factor is a whole number that divides the width and the height. Each pixel of the result is the average of `factor` by `factor` pixels, and transparent pixels do not darken the edges next to them. A factor of 2 makes the fragment stage run four times as often, so this suits still images more than windows. Double `pipeline.point_size` as well. Lines become half as wide and paler.
+
 ## Points
 
 `Pipeline#point_size=` sets the width and height in pixels of primitives drawn with `:points`. The default is 1.

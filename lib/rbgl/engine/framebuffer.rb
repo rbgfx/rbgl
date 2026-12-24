@@ -94,6 +94,25 @@ module RBGL
         @depth_buffer.fill(depth)
       end
 
+      # Returns a new framebuffer in which each pixel is the average color of `factor` by `factor` pixels. An image that is
+      # rendered larger and then downsampled has smooth edges.
+      def downsample(factor = 2)
+        unless factor.is_a?(Integer) && factor.positive?
+          raise ArgumentError, "Downsampling factor must be a positive Integer"
+        end
+        unless (@width % factor).zero? && (@height % factor).zero?
+          raise ArgumentError, "Cannot downsample #{@width}x#{@height} by #{factor}: both sides must be multiples of it"
+        end
+
+        width = @width / factor
+        pixels = @pixels.each_slice(@width * factor).flat_map do |rows|
+          Array.new(width) do |x|
+            average_pixels(Array.new(factor) { |y| rows[(y * @width) + (x * factor), factor] }.flatten!(1))
+          end
+        end
+        self.class.from_bgra_bytes(width, @height / factor, pixels.pack("V*"))
+      end
+
       # Saves the image as PNG, BMP, or binary PPM. The extension of the path selects the format.
       def write(path)
         extension = File.extname(path).downcase
@@ -153,6 +172,23 @@ module RBGL
         bytes = yield(pixels)
         @conversion = [format, pixels, bytes].freeze unless frozen?
         bytes.dup
+      end
+
+      # Colors count by their alpha, so that transparent pixels do not darken the edges next to them.
+      def average_pixels(pixels)
+        alpha = red = green = blue = 0
+        pixels.each do |pixel|
+          weight = pixel >> 24
+          alpha += weight
+          red += red_byte(pixel) * weight
+          green += green_byte(pixel) * weight
+          blue += blue_byte(pixel) * weight
+        end
+        return 0 if alpha.zero?
+
+        half = alpha / 2
+        pack_bytes((red + half) / alpha, (green + half) / alpha, (blue + half) / alpha,
+                   (alpha + (pixels.size / 2)) / pixels.size)
       end
 
       def validate_depth!(depth)
