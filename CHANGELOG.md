@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Add `resolution:` to `Window.new`. The program always draws that many pixels, and the window scales the picture to its size, also in full screen, so the frame rate stays the same when the window grows. Mouse positions are in pixels of the picture.
+- Support `Window#clipboard_text`, `Window#clipboard_text=`, and `Window#clipboard_available?` on X11.
 - Report the right vertical mouse position on Cocoa for events that arrive together with a new window size.
 
 ## 1.1.0 - 2026-12-24

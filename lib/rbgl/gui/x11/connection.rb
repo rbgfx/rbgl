@@ -20,10 +20,18 @@ module RBGL
           wm_protocols: "WM_PROTOCOLS",
           wm_delete_window: "WM_DELETE_WINDOW",
           net_wm_state: "_NET_WM_STATE",
-          net_wm_state_fullscreen: "_NET_WM_STATE_FULLSCREEN"
+          net_wm_state_fullscreen: "_NET_WM_STATE_FULLSCREEN",
+          clipboard: "CLIPBOARD",
+          targets: "TARGETS",
+          incr: "INCR",
+          utf8_string: "UTF8_STRING",
+          utf8_text: "text/plain;charset=utf-8",
+          rbgl_clipboard: "RBGL_CLIPBOARD"
         }.freeze
 
         DEFAULT_CURSOR = 0
+        ANY_TYPE = 0
+        CURRENT_TIME = 0
 
         attr_reader :default_screen, :resource_id_base, :resource_id_mask
         attr_reader :root, :root_depth, :root_visual, :white_pixel, :black_pixel
@@ -195,12 +203,70 @@ module RBGL
           send_request(18, request, mode_val)
         end
 
-        def get_atoms(window, property)
-          sequence = send_request(20, [window, atom(property), atom(:atom), 0, 64].pack("V5"))
-          flush
+        # Writes data that can be longer than one request.
+        def replace_property(window, property, type, data, format: 8)
+          values = format == 8 ? data.b : data
+          limit = ((@maximum_request_length * 4) - 24) / (format / 8)
+          change_property(window, property, type, values[0, limit], format: format)
+          (limit...values.length).step(limit) do |offset|
+            change_property(window, property, type, values[offset, limit], mode: :append, format: format)
+          end
+        end
 
-          reply = read_reply(sequence)
-          reply.byteslice(32, reply.byteslice(16, 4).unpack1("V") * 4).unpack("V*")
+        def get_atoms(window, property)
+          get_property(window, property, :atom).last.unpack("V*")
+        end
+
+        # Returns the type and the bytes of a property and deletes it.
+        def take_property(window, property)
+          get_property(window, property, ANY_TYPE, delete: true)
+        end
+
+        def set_selection_owner(window, selection)
+          send_request(22, [window, atom(selection), CURRENT_TIME].pack("V3"))
+          flush
+        end
+
+        def selection_owner(selection)
+          sequence = send_request(23, [atom(selection)].pack("V"))
+          flush
+          read_reply(sequence).byteslice(8, 4).unpack1("V")
+        end
+
+        def convert_selection(window, selection, target, property)
+          send_request(24, [window, atom(selection), atom(target), atom(property), CURRENT_TIME].pack("V5"))
+          flush
+        end
+
+        def send_selection_notify(request, property)
+          event = [31, 0, 0, *request.values_at(:time, :requestor, :selection, :target), property].pack("CCvV5").ljust(32, "\0")
+          send_request(25, [request[:requestor], 0].pack("VV") + event)
+        end
+
+        # Takes the first event that the block accepts from the queue, or returns nil after `timeout` seconds.
+        def wait_for_event(timeout, &block)
+          deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+          loop do
+            read_events
+            index = @pending_events.index(&block)
+            return @pending_events.delete_at(index) if index
+
+            remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+            return unless remaining.positive?
+
+            @transport.wait_readable(remaining)
+          end
+        end
+
+        # Waits until the server has processed the requests of the block, and drops their errors.
+        def ignore_errors
+          @errors_ignored_since = @sequence
+          yield
+          sequence = send_request(43, "")
+          flush
+          read_reply(sequence)
+        ensure
+          @errors_ignored_since = nil
         end
 
         def intern_atom(name, only_if_exists: false)
@@ -231,6 +297,16 @@ module RBGL
         end
 
         private
+
+        def get_property(window, property, type, delete: false)
+          everything = 0x1FFFFFFF
+          sequence = send_request(20, [window, atom(property), atom(type), 0, everything].pack("V5"), delete ? 1 : 0)
+          flush
+
+          reply = read_reply(sequence)
+          type_atom, _bytes_after, length = reply.byteslice(8, 12).unpack("V3")
+          [type_atom, reply.byteslice(32, length * reply.getbyte(1) / 8)]
+        end
 
         def parse_display_name(name)
           if name =~ /^(?:(.*):)?(\d+)(?:\.(\d+))?$/
@@ -367,7 +443,7 @@ module RBGL
 
             case type
             when 0
-              raise_protocol_error(packet)
+              handle_error(packet)
             when 1
               return packet if expected_sequence.nil? || sequence == expected_sequence
 
@@ -382,7 +458,7 @@ module RBGL
         def read_event
           packet = read_packet
           type = packet.getbyte(0)
-          return raise_protocol_error(packet) if type.zero?
+          return handle_error(packet) if type.zero?
 
           if type == 1
             sequence = packet.byteslice(2, 2).unpack1("v")
@@ -433,6 +509,14 @@ module RBGL
           event = event_parser.parse(packet)
           @keyboard_mapping = nil if event&.[](:type) == :mapping_notify && event[:request] == :keyboard
           event
+        end
+
+        def handle_error(packet)
+          sequence = packet.byteslice(2, 2).unpack1("v")
+          first = @errors_ignored_since
+          return if first && ((sequence - first - 1) & 0xFFFF) < ((@sequence - first) & 0xFFFF)
+
+          raise_protocol_error(packet)
         end
 
         def raise_protocol_error(packet)

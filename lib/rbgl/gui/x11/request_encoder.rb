@@ -14,7 +14,8 @@ module RBGL
           structure_notify: 0x020000,
           substructure_notify: 0x080000,
           substructure_redirect: 0x100000,
-          focus_change: 0x200000
+          focus_change: 0x200000,
+          property_change: 0x400000
         }.freeze
 
         WINDOW_CLASSES = {

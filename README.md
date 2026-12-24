@@ -359,14 +359,16 @@ Capturing works on Cocoa with a metaco version newer than 0.4.0. Elsewhere `mous
 
 ```ruby
 window.on(:key_press) do |event|
-  next unless window.clipboard_available? && event.modifiers.include?(:command)
+  next unless window.clipboard_available? && event.modifiers.intersect?(%i[command control])
 
   window.clipboard_text = "Copied from RBGL" if event.key == :c
   puts window.clipboard_text if event.key == :v
 end
 ```
 
-The clipboard works on Cocoa with a metaco version newer than 0.4.0. Elsewhere `clipboard_available?` is `false`, and both methods raise `RBGL::GUI::BackendUnavailable`.
+The clipboard works on X11, and on Cocoa with a metaco version newer than 0.4.0. Elsewhere `clipboard_available?` is `false`, and both methods raise `RBGL::GUI::BackendUnavailable`.
+
+X11 does not store a copied text. The window hands it out when another program pastes, so the text is gone once the window closes, unless a clipboard manager kept it. The render loop answers these requests. In a loop of your own, call `step` or `poll_events_raw` regularly.
 
 ## Raw RGBA pixels
 

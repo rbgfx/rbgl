@@ -30,6 +30,16 @@ module RBGL
           when 22
             width, height = data[20, 4].unpack("vv")
             { type: :configure_notify, width: width, height: height }
+          when 28
+            { type: :property_notify, atom: data[8, 4].unpack1("V"), changed: data.getbyte(16).zero? }
+          when 29
+            { type: :selection_clear }
+          when 30
+            time, _owner, requestor, selection, target, property = data[4, 24].unpack("V6")
+            { type: :selection_request, time: time, requestor: requestor, selection: selection, target: target, property: property }
+          when 31
+            _time, _requestor, selection, target, property = data[4, 20].unpack("V5")
+            { type: :selection_notify, selection: selection, target: target, property: property }
           when 33
             {
               type: :client_message,

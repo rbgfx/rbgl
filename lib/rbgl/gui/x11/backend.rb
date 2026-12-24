@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "clipboard"
 require_relative "connection"
 require_relative "pixel_encoder"
 
@@ -48,7 +49,7 @@ module RBGL
               back_pixel: @display.black_pixel,
               event_mask: [:exposure, :key_press, :key_release,
                            :button_press, :button_release, :pointer_motion,
-                           :structure_notify, :focus_change]
+                           :structure_notify, :focus_change, :property_change]
             }
           )
 
@@ -122,12 +123,24 @@ module RBGL
           @display.flush
         end
 
+        def clipboard_available?
+          true
+        end
+
+        def clipboard_text
+          clipboard.text if @window
+        end
+
+        def clipboard_text=(text)
+          clipboard.text = text if @window
+        end
+
         def poll_events
           events = []
 
           while @display.pending > 0
             raw_event = @display.next_event
-            next unless raw_event
+            next if raw_event.nil? || clipboard.handle(raw_event)
 
             event = convert_event(raw_event)
             events << event if event
@@ -169,6 +182,10 @@ module RBGL
         end
 
         private
+
+        def clipboard
+          @clipboard ||= Clipboard.new(@display, @window&.fetch(:id))
+        end
 
         def convert_to_x11_format(framebuffer)
           pixel_encoder.encode(framebuffer)
