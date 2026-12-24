@@ -251,6 +251,28 @@ class CocoaBackendTest < Test::Unit::TestCase
     ], sent
   end
 
+  test "a fixed resolution scales once to the framebuffer and points in its own pixels" do
+    sent = []
+    events = [{ type: :resize, width: 8, height: 4 }, { type: :mouse_move, x: 6.0, y: 1.0, dx: 2.0, dy: 2.0 }]
+    metaco = Module.new
+    metaco.define_singleton_method(:poll_events) { |_handle| events.shift(2) }
+    metaco.define_singleton_method(:framebuffer_size) { |_handle| [16, 8] }
+    metaco.define_singleton_method(:set_pixels) { |_handle, bytes, width, height| sent << [bytes.unpack("N*"), width, height] }
+    metaco.define_singleton_method(:present) { |_handle| nil }
+    metaco.define_singleton_method(:should_close?) { |_handle| false }
+
+    with_metaco(metaco) do |backend|
+      window = RBGL::GUI::Window.new(width: 2, height: 2, resolution: [2, 2], backend: backend)
+      window.step { |context, _time| context.framebuffer.set_pixel(1, 1, Larb::Color.red) }
+      # The picture covers the points 2 to 5 of the 8 in a row.
+      assert_equal [[2.0, 1.0], [1.0, -1.0]], [window.mouse_position, window.mouse_delta]
+    end
+
+    top = [0x000000FF] * 16
+    bottom = [*[0x000000FF] * 8, *[0xFF0000FF] * 4, *[0x000000FF] * 4]
+    assert_equal [[top * 4 + bottom * 4, 16, 8]], sent
+  end
+
   test "key mapper preserves unknown Cocoa key codes" do
     assert_equal 999, RBGL::GUI::Cocoa::KeyMapper.key(999)
   end

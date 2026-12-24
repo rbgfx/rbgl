@@ -300,11 +300,32 @@ window.on(:key_press) do |event|
 end
 ```
 
-The switch sends a `:resize` event, and the framebuffer grows to the size of the screen, which takes longer to render. On Wayland and X11 the compositor or window manager applies the switch, so `fullscreen?` changes a moment later, or not at all if it refuses.
+The switch sends a `:resize` event, and the framebuffer grows to the size of the screen, which takes longer to render. Set a [resolution](#resolution) to keep the speed. On Wayland and X11 the compositor or window manager applies the switch, so `fullscreen?` changes a moment later, or not at all if it refuses.
 
 - Cocoa requires a metaco version newer than 0.3.0. The setters raise `RBGL::GUI::BackendUnavailable` with an older one.
 - On Wayland, a cursor that you show again appears at once only if the compositor supports the `cursor-shape-v1` protocol. Otherwise it may stay hidden until the pointer leaves the window.
 - The file backend and other backends without a screen ignore both settings, and `fullscreen?` stays `false`.
+
+## Resolution
+
+By default a program draws every pixel of its window, so a window that grows makes each frame slower. Pass `resolution: [width, height]` to always draw the same number of pixels. The window scales the picture up or down to its size:
+
+```ruby
+window = RBGL::GUI::Window.new(width: 960, height: 720, resolution: [480, 360])
+window.on(:key_press) { |event| window.fullscreen = !window.fullscreen? if event.key == :f }
+
+window.run do |context, _delta_time|
+  context.clear(color: Larb::Color.black)
+  x, y = window.mouse_position
+  context.framebuffer.set_pixel(x.floor, y.floor, Larb::Color.white) if x
+end
+```
+
+- `width` and `height` are the first size of the window. The context, `window.width`, `window.height`, `set_pixels`, and all mouse positions and movements use the resolution, and no `:resize` events arrive.
+- The picture keeps its proportions, with black bars at two sides if the window has other proportions. A mouse position over a bar is below 0 or past the last pixel.
+- The pixels are not smoothed. Whole multiples, such as 960x720 for 480x360, make all of them equally large.
+
+A spinning cube in a full-screen window of 1512x982 pixels takes about a quarter of the CPU time with a resolution of 480x360.
 
 ## Mouse capture
 

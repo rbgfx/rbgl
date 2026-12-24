@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add `resolution:` to `Window.new`. The program always draws that many pixels, and the window scales the picture to its size, also in full screen, so the frame rate stays the same when the window grows. Mouse positions are in pixels of the picture.
+- Report the right vertical mouse position on Cocoa for events that arrive together with a new window size.
+
 ## 1.1.0 - 2026-12-24
 
 - Add `Window#run(wait: true)` and `Window#wait_events` for programs that draw only after input. They sleep until the next event instead of drawing the same frame 60 times per second.

@@ -51,6 +51,11 @@ module RBGL
         @height = height
       end
 
+      # The size of a framebuffer that present shows without scaling it.
+      def framebuffer_size
+        [@width, @height]
+      end
+
       def should_close?
         raise NotImplementedError
       end

@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "fixed_resolution"
 require_relative "window/render_loop"
 require_relative "window/event_dispatcher"
 
@@ -11,13 +12,14 @@ module RBGL
       # The [dx, dy] that the mouse moved to the right and down between the last two frames.
       attr_reader :mouse_delta
 
-      def initialize(width:, height:, title: "RBGL", backend: :auto, target_fps: 60, **options)
-        @width = width
-        @height = height
+      # With `resolution: [width, height]` the program always draws that many pixels, and the window scales the picture.
+      def initialize(width:, height:, title: "RBGL", backend: :auto, target_fps: 60, resolution: nil, **options)
+        @width, @height = resolution || [width, height]
         @title = title
         @render_loop = RenderLoop.new(target_fps: target_fps)
-        @context = Engine::Context.new(width: width, height: height)
+        @context = Engine::Context.new(width: @width, height: @height)
         @backend = build_backend(backend, width: width, height: height, title: title, **options)
+        @backend = FixedResolution.new(@backend, @width, @height) if resolution
         @keys_down = {}
         @buttons_down = {}
         @mouse_delta = [0, 0].freeze

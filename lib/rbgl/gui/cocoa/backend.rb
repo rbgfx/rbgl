@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative "../picture_scaler"
 require_relative "key_mapper"
 
 module RBGL
@@ -83,6 +84,10 @@ module RBGL
         def resize(width, height)
           super
           @framebuffer_width, @framebuffer_height = Metaco.framebuffer_size(@handle)
+        end
+
+        def framebuffer_size
+          [@framebuffer_width, @framebuffer_height]
         end
 
         def fullscreen=(value)
@@ -170,6 +175,7 @@ module RBGL
           when :focus, :blur
             Event.new(type)
           when :resize
+            @height = raw[:height] # The mouse events after this one count from the bottom of the new size.
             Event.new(:resize, width: raw[:width], height: raw[:height],
                                framebuffer_width: raw[:framebuffer_width], framebuffer_height: raw[:framebuffer_height])
           else
@@ -185,31 +191,8 @@ module RBGL
           @height ? @height - 1 - y : y
         end
 
-        # Scaling costs more than the conversion, so a still picture reuses it as well.
         def scale_pixels(bytes, *dimensions)
-          source, source_dimensions, scaled = @scaling
-          return scaled if source_dimensions == dimensions && source == bytes
-
-          scaled = scale_rows(bytes, *dimensions).freeze
-          @scaling = [bytes.dup, dimensions, scaled].freeze
-          scaled
-        end
-
-        def scale_rows(bytes, source_width, source_height, target_width, target_height)
-          columns = Array.new(target_width) { |x| x * source_width / target_width }
-          scaled = String.new(capacity: target_width * target_height * 4, encoding: Encoding::BINARY)
-          row = nil
-          row_y = nil
-          target_height.times do |y|
-            source_y = y * source_height / target_height
-            unless source_y == row_y
-              pixels = bytes.unpack("@#{source_y * source_width * 4}L#{source_width}")
-              row = pixels.values_at(*columns).pack("L*")
-              row_y = source_y
-            end
-            scaled << row
-          end
-          scaled
+          (@scaler ||= PictureScaler.new).scale(bytes, *dimensions)
         end
       end
     end
