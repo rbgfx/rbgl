@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 - 2026-12-24
 
 - Add `Window#run(wait: true)` and `Window#wait_events` for programs that draw only after input. They sleep until the next event instead of drawing the same frame 60 times per second.
 - Add `Window#clipboard_text`, `Window#clipboard_text=`, and `Window#clipboard_available?` for Cocoa with a metaco version newer than 0.4.0.
