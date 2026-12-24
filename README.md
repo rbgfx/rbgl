@@ -289,6 +289,19 @@ end
 `Window#poll_events_raw` returns these normalized events as hashes when a manual loop is more convenient. Resize events
 update the window, context, and backend dimensions without invoking registered event handlers.
 
+## File drop
+
+A `:file_drop` event reports the files and folders that the user dragged onto the window, so that a viewer can open them. `paths` is an array of absolute paths, and `x` and `y` are the position of the drop:
+
+```ruby
+window.on(:file_drop) do |event|
+  path = event.paths.find { |name| name.downcase.end_with?(".png") }
+  texture = RBGL::Engine::Texture.from_png(path) if path
+end
+```
+
+File drops work on Cocoa with a metaco version newer than 0.5.0. Other windows refuse the files and send no event.
+
 ## Full screen and cursor
 
 Set `Window#fullscreen=` to cover the whole screen or to restore the window, and `Window#cursor_visible=` to hide the mouse cursor over the window:

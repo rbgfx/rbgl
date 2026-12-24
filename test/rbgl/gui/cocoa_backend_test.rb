@@ -177,6 +177,21 @@ class CocoaBackendTest < Test::Unit::TestCase
     end
   end
 
+  test "files dropped on a window reach its handlers" do
+    drops = []
+    metaco = Module.new
+    metaco.define_singleton_method(:poll_events) { |_handle| [{ type: :file_drop, paths: ["/tmp/a b.png", "/tmp/あ"], x: 4.0, y: 9.0 }] }
+
+    with_metaco(metaco) do |backend|
+      backend.instance_variable_set(:@height, 100)
+      window = RBGL::GUI::Window.new(width: 1, height: 1, backend: backend)
+      window.on(:file_drop) { |event| drops << [event.paths, event.x, event.y] }
+      window.send(:process_events)
+    end
+
+    assert_equal [[["/tmp/a b.png", "/tmp/あ"], 4.0, 90.0]], drops
+  end
+
   test "wait_events sleeps in metaco and keeps the events for poll_events" do
     results = [[], [], [{ type: :key_press, key: 0 }], [{ type: :key_release, key: 0 }]]
     timeouts = []

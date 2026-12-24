@@ -172,6 +172,8 @@ module RBGL
             Event.new(:mouse_move, x: raw[:x], y: mouse_y(raw[:y]), **movement, modifiers: raw[:modifiers] || [])
           when :scroll
             Event.new(:scroll, dx: raw[:dx], dy: raw[:dy], modifiers: raw[:modifiers] || [])
+          when :file_drop
+            Event.new(:file_drop, paths: raw[:paths], x: raw[:x], y: mouse_y(raw[:y]))
           when :focus, :blur
             Event.new(type)
           when :resize
