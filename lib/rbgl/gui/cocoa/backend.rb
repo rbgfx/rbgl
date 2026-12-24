@@ -42,8 +42,20 @@ module RBGL
         def poll_events
           return [] unless @handle
 
-          raw_events = Metaco.poll_events(@handle)
+          raw_events = [*@waited_events, *Metaco.poll_events(@handle)]
+          @waited_events = nil
           raw_events.filter_map { |event| convert_event(event) }
+        end
+
+        def wait_events(timeout = nil)
+          return true unless @handle
+          # Metaco 0.3.0 and older take only the window and return after 1 ms.
+          return super if Metaco.method(:poll_events).arity == 1
+
+          wait_until(timeout) do |remaining|
+            @waited_events = [*@waited_events, *Metaco.poll_events(@handle, timeout: remaining)]
+            @waited_events.any? || should_close?
+          end
         end
 
         def should_close?

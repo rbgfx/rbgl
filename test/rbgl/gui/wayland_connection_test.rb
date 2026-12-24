@@ -820,6 +820,32 @@ class WaylandBackendTest < Test::Unit::TestCase
     assert_equal [0.0, 1.0], [events[5].dx, events[5].dy]
   end
 
+  test "wait_events ignores released buffers and wakes up for input" do
+    compositor, client = UNIXSocket.pair
+    connection = RBGL::GUI::Wayland::Connection.allocate
+    keyboard = RBGL::GUI::Wayland::Keyboard.new(connection, 21)
+    keyboard.focus(10)
+    buffer = RBGL::GUI::Wayland::WlBuffer.new(connection, 22)
+    buffer.mark_in_use
+    { :@socket => client, :@objects => { 21 => keyboard, 22 => buffer }, :@pending_events => [], :@received_fds => [],
+      :@read_buffer => String.new(encoding: Encoding::BINARY) }.each { |name, value| connection.instance_variable_set(name, value) }
+    backend = RBGL::GUI::Wayland::Backend.allocate
+    backend.instance_variable_set(:@connection, connection)
+    backend.instance_variable_set(:@window, { surface: FakeObject.new(10), toplevel: FakeObject.new(33), should_close: false })
+
+    compositor.write([22, 8 << 16].pack("VV"))
+    assert_false backend.wait_events(0.01)
+    assert_true buffer.available?
+    key = [21, 24 << 16 | 3, 9, 100, 1, 1].pack("V6")
+    writer = Thread.new { sleep 0.05; compositor.write(key) }
+    assert_true backend.wait_events
+    assert_true backend.wait_events
+    assert_equal [:escape], backend.poll_events.map(&:key)
+  ensure
+    writer&.join
+    [compositor, client].compact.each(&:close)
+  end
+
   test "poll_events reports focus changes only for its own surface" do
     backend = RBGL::GUI::Wayland::Backend.allocate
     backend.instance_variable_set(:@window, { surface: FakeObject.new(10), toplevel: FakeObject.new(33) })

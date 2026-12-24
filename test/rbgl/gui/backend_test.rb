@@ -110,6 +110,14 @@ class BackendTest < Test::Unit::TestCase
     assert_false backend.respond_to?(:metal_available?)
     assert_false backend.respond_to?(:native_handle)
   end
+
+  test "a backend that cannot wait for events pauses and asks for the next frame" do
+    backend = RBGL::GUI::Backend.new(640, 480)
+
+    assert_true backend.wait_events
+    assert_true backend.wait_events(0)
+  end
+
   test "backend unavailable is a standard error" do
     assert_kind_of StandardError, RBGL::GUI::BackendUnavailable.new("unavailable")
   end

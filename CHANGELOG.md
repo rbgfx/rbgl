@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `Window#run(wait: true)` and `Window#wait_events` for programs that draw only after input. They sleep until the next event instead of drawing the same frame 60 times per second.
 - Add `Window#fullscreen=`, `Window#fullscreen?`, and `Window#cursor_visible=` on Cocoa, X11, and Wayland.
 - Add `Framebuffer#write` to save an image as PNG, BMP, or PPM, with or without a window.
 - Add `Window#key_down?` for held keys.

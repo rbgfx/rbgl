@@ -40,6 +40,11 @@ module RBGL
         []
       end
 
+      # Files have no events to wait for.
+      def wait_events(_timeout = nil)
+        true
+      end
+
       def should_close?
         @should_close
       end

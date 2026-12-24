@@ -43,6 +43,10 @@ module RBGL
           @read_buffer.bytesize >= packet_size ? 1 : 0
         end
 
+        def wait_readable(timeout)
+          @socket.wait_readable(timeout)
+        end
+
         def close
           @socket.close unless @socket.closed?
         end

@@ -89,6 +89,11 @@ module RBGL
           @connection.dispatch_pending.flat_map { |event| [convert_event(event), scroll_event(event)].compact }
         end
 
+        # The compositor also reports released buffers, which are no reason to draw.
+        def wait_events(timeout = nil)
+          wait_until(timeout) { |remaining| should_close? || @connection.pump_events(timeout: remaining).positive? }
+        end
+
         def resize(width, height)
           window = @window
           return super unless window

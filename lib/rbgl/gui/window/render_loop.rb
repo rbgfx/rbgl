@@ -7,6 +7,8 @@ module RBGL
         DEFAULT_TIME_SOURCE = -> { Process.clock_gettime(Process::CLOCK_MONOTONIC) }
         DEFAULT_SLEEPER = ->(duration) { sleep(duration) }
         FPS_WINDOW_SECONDS = 1.0
+        # A wait has to end now and then to notice a stop from another thread or a signal handler.
+        STOP_CHECK_SECONDS = 0.1
 
         attr_reader :fps, :dropped_frames
 
@@ -20,13 +22,14 @@ module RBGL
           @frame_times = []
         end
 
-        def run(backend:, context:, process_events:, &frame_callback)
+        def run(backend:, context:, process_events:, wait: false, &frame_callback)
           start
 
           while @running && !backend.should_close?
             frame_finished_at = step(backend:, context:, process_events:, &frame_callback)
             break unless frame_finished_at
 
+            frame_finished_at = wait_for_event(backend) if wait
             throttle(@next_frame_deadline, frame_finished_at)
             @next_frame_deadline = advance_deadline(@next_frame_deadline, frame_finished_at)
           end
@@ -78,6 +81,11 @@ module RBGL
 
           elapsed = @frame_times.last - @frame_times.first
           @fps = elapsed.positive? ? (@frame_times.length - 1) / elapsed : 0
+        end
+
+        def wait_for_event(backend)
+          nil until stop_requested?(backend) || backend.wait_events(STOP_CHECK_SECONDS)
+          @time_source.call
         end
 
         def throttle(deadline, frame_finished_at)

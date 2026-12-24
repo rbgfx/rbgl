@@ -1260,4 +1260,31 @@ class X11BackendTest < Test::Unit::TestCase
     assert_nil event
     assert_false backend.should_close?
   end
+
+  test "wait_events sleeps until the server sends a complete event" do
+    server, client = UNIXSocket.pair
+    connection = RBGL::GUI::X11::Connection.allocate
+    connection.instance_variable_set(:@transport, RBGL::GUI::X11::Transport.new(client))
+    connection.instance_variable_set(:@pending_events, [])
+    backend = RBGL::GUI::X11::Backend.allocate
+    backend.instance_variable_set(:@display, connection)
+    backend.instance_variable_set(:@window, { id: 101, should_close: false })
+    motion = [6].pack("C").ljust(24, "\0") + [3, 4].pack("s<s<").ljust(8, "\0")
+    exposure = [12].pack("C").ljust(32, "\0")
+
+    assert_false backend.wait_events(0)
+    server.write(motion.byteslice(0, 20))
+    assert_false backend.wait_events(0.01)
+    writer = Thread.new { sleep 0.05; server.write(motion.byteslice(20..)) }
+    assert_true backend.wait_events
+    assert_equal [:mouse_move], backend.poll_events.map(&:type)
+    server.write(exposure)
+    assert_true backend.wait_events
+    assert_empty backend.poll_events
+    server.close
+    assert_raise(EOFError) { backend.wait_events }
+  ensure
+    writer&.join
+    [server, client].compact.each(&:close)
+  end
 end

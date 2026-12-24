@@ -9,6 +9,9 @@ module RBGL
     end
 
     class Backend
+      # The pause of a backend that cannot wait for events, which is one frame at 60 fps.
+      FRAME_SECONDS = 1.0 / 60
+
       # The X11 numbering. Cocoa has its own.
       BUTTON_NAMES = { 1 => :left, 2 => :middle, 3 => :right }.freeze
 
@@ -30,6 +33,13 @@ module RBGL
 
       def poll_events_raw
         poll_events.filter_map { |event| event.to_h if event.respond_to?(:to_h) }
+      end
+
+      # Sleeps until poll_events has something to report, and returns true. Returns false after `timeout` seconds
+      # without an event. Backends that cannot wait pause for one frame and return true.
+      def wait_events(timeout = nil)
+        sleep([timeout, FRAME_SECONDS].compact.min)
+        true
       end
 
       def resize(width, height)
@@ -62,6 +72,18 @@ module RBGL
       end
 
       protected
+
+      # Calls the block with 0 to find earlier events, and then with the remaining seconds until it returns true or
+      # the time is up.
+      def wait_until(timeout)
+        deadline = timeout && (Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout)
+        remaining = 0
+        until yield(remaining)
+          remaining = deadline && [deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC), 0].max
+          return false if remaining&.zero?
+        end
+        true
+      end
 
       def validate_rgba_buffer(buffer, width, height)
         bytes = String.try_convert(buffer)

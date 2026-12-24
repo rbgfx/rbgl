@@ -139,6 +139,11 @@ module RBGL
           events
         end
 
+        # The server does not keep the picture of a covered window, so an exposure also ends the wait.
+        def wait_events(timeout = nil)
+          wait_until(timeout) { |remaining| should_close? || @display.wait_pending(remaining) }
+        end
+
         def should_close?
           @window.nil? || @window[:should_close]
         end

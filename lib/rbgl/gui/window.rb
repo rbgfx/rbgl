@@ -31,13 +31,15 @@ module RBGL
         @event_handlers[event_type] << block
       end
 
-      def run(&frame_callback)
+      # Pass `wait: true` to draw the first frame and then one after each group of events.
+      def run(wait: false, &frame_callback)
         raise RuntimeError, "Window#run is one-shot and cannot be called after the window is closed" if @closed
 
         @render_loop.run(
           backend: @backend,
           context: @context,
           process_events: method(:process_events),
+          wait:,
           &frame_callback
         )
       ensure
@@ -115,6 +117,12 @@ module RBGL
           apply_event(Event.new(event[:type], **event.to_h.except(:type)))
         end
         events
+      end
+
+      # Sleeps until an event arrives and returns true, or returns false after `timeout` seconds. It leaves the event for
+      # step or poll_events_raw. Without a timeout it waits for as long as it takes.
+      def wait_events(timeout = nil)
+        @backend.wait_events(timeout)
       end
 
       # Reports the state after the last processed or polled events.

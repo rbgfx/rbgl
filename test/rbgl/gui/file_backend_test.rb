@@ -139,4 +139,13 @@ class FileBackendTest < Test::Unit::TestCase
     assert_raise(ArgumentError) { @backend.max_frames = 0 }
     assert_raise(ArgumentError) { @backend.max_frames = "invalid" }
   end
+
+  test "waiting for events does not delay files" do
+    Dir.mktmpdir do |directory|
+      window = RBGL::GUI::Window.new(width: 1, height: 1, backend: :file, output_dir: directory, max_frames: 3, target_fps: nil)
+      assert_true window.wait_events
+      window.run(wait: true)
+      assert_equal 3, Dir.children(directory).length
+    end
+  end
 end

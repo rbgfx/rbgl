@@ -302,6 +302,16 @@ Metal compute support is an optional Cocoa capability. Check `window.metal_avail
 
 The native render loop is capped at 60 fps by default. Set `target_fps: 30` to choose another limit or `target_fps: nil` to disable throttling. `window.fps` reports a moving one-second average, while `window.dropped_frames` counts rejected presents.
 
+`run` draws every frame, even when nothing changes. Pass `wait: true` in a viewer or an editor that draws only after input. It draws the first frame, sleeps without using the CPU, and draws again after the next event:
+
+```ruby
+window.run(wait: true) do |context, _delta_time|
+  context.clear(color: window.mouse_down?(:left) ? Larb::Color.red : Larb::Color.black)
+end
+```
+
+`delta_time` includes the time spent waiting. In a loop of your own, call `Window#wait_events(timeout)` between frames. It returns `true` when an event is ready for `step` or `poll_events_raw`, and `false` after `timeout` seconds, for example to update a clock. Without a timeout it waits for the next event. On Cocoa both need a metaco version newer than 0.3.0. With an older one, and on backends that cannot wait, they draw up to 60 frames per second.
+
 `Window#run` is intentionally one-shot: it closes its backend when the loop exits or raises. Create a new `Window` instead of calling `run` twice.
 
 ## File backend

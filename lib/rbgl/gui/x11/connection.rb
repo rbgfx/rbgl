@@ -118,6 +118,11 @@ module RBGL
           @pending_events.length + @transport.pending
         end
 
+        def wait_pending(timeout)
+          @transport.wait_readable(timeout)
+          pending.positive?
+        end
+
         def create_window(depth:, wid:, parent:, x:, y:, width:, height:,
                           border_width:, window_class:, visual:, value_mask:, values:)
           depth_byte, request = request_encoder.create_window_data(

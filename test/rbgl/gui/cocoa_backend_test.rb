@@ -119,6 +119,38 @@ class CocoaBackendTest < Test::Unit::TestCase
     end
   end
 
+  test "wait_events sleeps in metaco and keeps the events for poll_events" do
+    results = [[], [], [{ type: :key_press, key: 0 }], [{ type: :key_release, key: 0 }]]
+    timeouts = []
+    closed = false
+    metaco = Module.new
+    metaco.define_singleton_method(:poll_events) do |*_handle, **options|
+      timeouts << options[:timeout]
+      results.shift || []
+    end
+    metaco.define_singleton_method(:should_close?) { |_handle| closed }
+
+    with_metaco(metaco) do |backend|
+      assert_true backend.wait_events
+      assert_equal [0, nil, nil], timeouts
+      assert_equal %i[key_press key_release], backend.poll_events.map(&:type)
+      assert_empty backend.poll_events
+      assert_false backend.wait_events(0)
+      closed = true
+      assert_true backend.wait_events
+    end
+  end
+
+  test "wait_events pauses for a frame with a metaco that cannot wait" do
+    metaco = Module.new
+    metaco.define_singleton_method(:poll_events) { |_handle| [{ type: :focus }] }
+
+    with_metaco(metaco) do |backend|
+      assert_true backend.wait_events
+      assert_equal [:focus], backend.poll_events.map(&:type)
+    end
+  end
+
   test "pixels scale to the framebuffer size with nearest sampling" do
     backend = RBGL::GUI::Cocoa::Backend.allocate
     a, b, c, d = %w[aaaa bbbb cccc dddd]

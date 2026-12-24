@@ -627,6 +627,48 @@ class WindowRunTest < Test::Unit::TestCase
     assert_equal [65, :key_press], received
   end
 
+  test "run draws again only after events when it waits" do
+    backend = MockLoopBackend.new(100, 100, max_frames: 10)
+    waits = [false, false, true, false, true]
+    backend.define_singleton_method(:wait_events) { |_timeout = nil| waits.shift }
+    backend.add_events([[], [RBGL::GUI::Event.new(:key_press, key: :a)], [RBGL::GUI::Event.new(:key_press, key: :q)]])
+    window = RBGL::GUI::Window.new(width: 100, height: 100, backend: backend, target_fps: nil)
+    drawn = []
+    window.on(:key_press) { |event| event.key == :q ? window.stop : drawn << event.key }
+
+    window.run(wait: true) { drawn << :frame }
+
+    assert_equal %i[frame a frame], drawn
+    assert_empty waits
+  end
+
+  test "a stop from another thread ends the wait for events" do
+    backend = MockLoopBackend.new(100, 100, max_frames: 10)
+    window = RBGL::GUI::Window.new(width: 100, height: 100, backend: backend)
+    waits = 0
+    backend.define_singleton_method(:wait_events) do |_timeout = nil|
+      Thread.new { window.stop }.join if (waits += 1) == 3
+      false
+    end
+
+    window.run(wait: true)
+
+    assert_equal [3, 1], [waits, backend.present_count]
+  end
+
+  test "wait_events leaves the event for the next step" do
+    backend = MockLoopBackend.new(100, 100, max_frames: 2)
+    timeouts = []
+    backend.define_singleton_method(:wait_events) { |timeout = nil| timeouts << timeout; true }
+    backend.add_events([[], [RBGL::GUI::Event.new(:key_press, key: :a)]])
+    window = RBGL::GUI::Window.new(width: 100, height: 100, backend: backend)
+    held = []
+
+    window.wait_events(0.5) while window.step { held << window.key_down?(:a) }
+
+    assert_equal [[false, true], [0.5, 0.5]], [held, timeouts]
+  end
+
   test "run with nil frame callback" do
     backend = MockLoopBackend.new(100, 100, max_frames: 2)
     window = RBGL::GUI::Window.new(
