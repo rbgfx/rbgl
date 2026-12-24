@@ -11,6 +11,7 @@
 - Add `Framebuffer#write` to save an image as PNG, BMP, or PPM, with or without a window.
 - Add `Window#key_down?` for held keys.
 - Add `Window#mouse_down?` and `Window#mouse_position` for dragging and pointing in the render loop.
+- Add `Window#mouse_delta` for the movement of the mouse since the last frame, and `Window#mouse_captured=`, `Window#mouse_captured?`, and `Window#mouse_capture_available?` for camera controls on Cocoa with a metaco version newer than 0.4.0.
 - Emit `:focus` and `:blur` on Wayland and X11.
 - Add `button_name` to mouse button events. It is `:left`, `:middle`, or `:right` on every native backend, while the numbers in `button` differ.
 - Print the version with `rbgl --version`, and report every wrong option without a backtrace.

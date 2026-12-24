@@ -306,6 +306,32 @@ The switch sends a `:resize` event, and the framebuffer grows to the size of the
 - On Wayland, a cursor that you show again appears at once only if the compositor supports the `cursor-shape-v1` protocol. Otherwise it may stay hidden until the pointer leaves the window.
 - The file backend and other backends without a screen ignore both settings, and `fullscreen?` stays `false`.
 
+## Mouse capture
+
+`Window#mouse_delta` is the `[dx, dy]` that the mouse moved to the right and down since the last frame. Set `Window#mouse_captured=` to hide the cursor and lock it in place, so that the movement does not end at the edge of the screen. This looks around like a first-person game. Press Escape to release the mouse, and click to capture it again:
+
+```ruby
+yaw = pitch = 0.0
+eye = Larb::Vec3[0, 1, 5]
+window.mouse_captured = true if window.mouse_capture_available?
+window.on(:key_press) { |event| window.mouse_captured = false if event.key == :escape && window.mouse_captured? }
+window.on(:mouse_press) { window.mouse_captured = true if window.mouse_capture_available? }
+
+window.run do |context, _delta_time|
+  if window.mouse_captured? || window.mouse_down?(:left)
+    dx, dy = window.mouse_delta
+    yaw += dx * 0.003
+    pitch = (pitch - dy * 0.003).clamp(-1.5, 1.5)
+  end
+  forward = Larb::Vec3[Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)]
+  context.set_uniform(:view, Larb::Mat4.look_at(eye, eye + forward, Larb::Vec3.up))
+end
+```
+
+A captured mouse is free while the window has no focus. `mouse_position` stays the same while the mouse is captured.
+
+Capturing works on Cocoa with a metaco version newer than 0.4.0. Elsewhere `mouse_capture_available?` is `false`, and `mouse_captured=` raises `RBGL::GUI::BackendUnavailable`. `mouse_delta` works on every backend with a mouse, and the example then follows the mouse while the left button is held.
+
 ## Clipboard
 
 `Window#clipboard_text` returns the text that the user copied, or `nil` if the clipboard holds no text, and `Window#clipboard_text=` copies text:

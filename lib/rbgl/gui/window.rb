@@ -8,6 +8,9 @@ module RBGL
     class Window
       attr_reader :context, :backend, :width, :height, :mouse_position
 
+      # The [dx, dy] that the mouse moved to the right and down between the last two frames.
+      attr_reader :mouse_delta
+
       def initialize(width:, height:, title: "RBGL", backend: :auto, target_fps: 60, **options)
         @width = width
         @height = height
@@ -17,6 +20,8 @@ module RBGL
         @backend = build_backend(backend, width: width, height: height, title: title, **options)
         @keys_down = {}
         @buttons_down = {}
+        @mouse_delta = [0, 0].freeze
+        @mouse_captured = false
         @event_handlers = Hash.new { |h, k| h[k] = [] }
         @event_dispatcher = EventDispatcher.new(
           backend: @backend,
@@ -105,6 +110,21 @@ module RBGL
         @backend.cursor_visible = value
       end
 
+      # Tells whether this window can capture the mouse.
+      def mouse_capture_available?
+        @backend.mouse_capture_available?
+      end
+
+      # Hides the mouse cursor and locks it in place while the window has focus, so that mouse_delta has no limit.
+      def mouse_captured=(value)
+        @backend.mouse_captured = value
+        @mouse_captured = value ? true : false
+      end
+
+      def mouse_captured?
+        @mouse_captured
+      end
+
       # Tells whether this window can read and write the clipboard of the system.
       def clipboard_available?
         @backend.clipboard_available?
@@ -124,6 +144,7 @@ module RBGL
       end
 
       def poll_events_raw
+        @mouse_delta = [0, 0].freeze
         events = @backend.poll_events_raw
         Array(events).each do |event|
           next unless event.respond_to?(:[]) && event.respond_to?(:to_h) && event[:type]
@@ -172,6 +193,7 @@ module RBGL
       end
 
       def process_events
+        @mouse_delta = [0, 0].freeze
         @event_dispatcher.process
       end
 
@@ -191,9 +213,19 @@ module RBGL
         @mouse_position = [event[:x], event[:y]].freeze
         button = event[:button_name] || event[:button]
         case event.type
+        when :mouse_move then add_mouse_movement(event)
         when :mouse_press then @buttons_down[button] = true
         when :mouse_release then @buttons_down.delete(button)
         end
+      end
+
+      # Only a backend that can capture the mouse reports a movement, which also counts while the position is locked.
+      def add_mouse_movement(event)
+        last_x, last_y = @last_move_position || @mouse_position
+        dx = event[:dx] || (event[:x] - last_x)
+        dy = event[:dy] || (event[:y] - last_y)
+        @mouse_delta = [@mouse_delta[0] + dx, @mouse_delta[1] + dy].freeze
+        @last_move_position = @mouse_position
       end
 
       def apply_resize(event)

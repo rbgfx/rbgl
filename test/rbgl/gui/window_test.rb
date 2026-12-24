@@ -825,6 +825,33 @@ class WindowRunTest < Test::Unit::TestCase
     assert_equal [9, 10], window.mouse_position
   end
 
+  test "mouse_delta adds the movement of one frame" do
+    backend = SpyWindowBackend.new(100, 100)
+    window = RBGL::GUI::Window.new(width: 100, height: 100, backend: backend)
+    event = RBGL::GUI::Event
+    frame = lambda do |*events|
+      backend.poll_events_result = events
+      window.send(:process_events)
+      window.mouse_delta
+    end
+
+    assert_equal [0, 0], window.mouse_delta
+    assert_equal [0, 0], frame.call(event.new(:mouse_move, x: 50, y: 60))
+    assert_equal [5, -7], frame.call(event.new(:mouse_move, x: 52, y: 50), event.new(:mouse_move, x: 55, y: 53))
+    assert_equal [0, 0], frame.call
+    assert_equal [0, 0], frame.call(event.new(:mouse_press, x: 60, y: 53, button: 1, button_name: :left))
+    assert_equal [6, 0], frame.call(event.new(:mouse_move, x: 61, y: 53))
+    assert_equal [-2.0, 5.0], frame.call(event.new(:mouse_move, x: 61, y: 53, dx: -3.0, dy: 4.0),
+                                         event.new(:mouse_move, x: 61, y: 53, dx: 1.0, dy: 1.0))
+
+    backend.raw_events = [{ type: :mouse_move, x: 63, y: 54 }]
+    window.poll_events_raw
+    assert_equal [2, 1], window.mouse_delta
+    backend.raw_events = []
+    window.poll_events_raw
+    assert_equal [0, 0], window.mouse_delta
+  end
+
   test "failed backend resize leaves window and context dimensions unchanged" do
     backend = SpyWindowBackend.new(100, 100)
     backend.poll_events_result = [RBGL::GUI::Event.new(:resize, width: 320, height: 240)]

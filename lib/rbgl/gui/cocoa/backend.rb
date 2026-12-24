@@ -106,6 +106,17 @@ module RBGL
           Metaco.window_set_cursor_visible(@handle, value)
         end
 
+        def mouse_capture_available?
+          Metaco.respond_to?(:window_set_mouse_captured)
+        end
+
+        def mouse_captured=(value)
+          return unless @handle
+
+          require_metaco_method(:window_set_mouse_captured, "Capturing the mouse", newer_than: "0.4.0")
+          Metaco.window_set_mouse_captured(@handle, value)
+        end
+
         def clipboard_available?
           Metaco.respond_to?(:clipboard_text)
         end
@@ -151,7 +162,9 @@ module RBGL
           when :mouse_release
             Event.new(:mouse_release, x: raw[:x], y: mouse_y(raw[:y]), button: raw[:button], button_name: BUTTON_NAMES[raw[:button]], modifiers: raw[:modifiers] || [])
           when :mouse_move
-            Event.new(:mouse_move, x: raw[:x], y: mouse_y(raw[:y]), modifiers: raw[:modifiers] || [])
+            # Metaco counts y and dy upward. Version 0.4.0 and older have no dx and dy.
+            movement = raw[:dx] ? { dx: raw[:dx], dy: 0 - raw[:dy] } : {}
+            Event.new(:mouse_move, x: raw[:x], y: mouse_y(raw[:y]), **movement, modifiers: raw[:modifiers] || [])
           when :scroll
             Event.new(:scroll, dx: raw[:dx], dy: raw[:dy], modifiers: raw[:modifiers] || [])
           when :focus, :blur

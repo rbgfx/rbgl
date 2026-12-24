@@ -70,6 +70,14 @@ module RBGL
       def cursor_visible=(_value)
       end
 
+      def mouse_capture_available?
+        false
+      end
+
+      def mouse_captured=(_value)
+        raise BackendUnavailable, "This backend cannot capture the mouse"
+      end
+
       def clipboard_available?
         false
       end

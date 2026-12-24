@@ -119,6 +119,38 @@ class CocoaBackendTest < Test::Unit::TestCase
     end
   end
 
+  test "a captured mouse of a window reaches metaco and reports its movement" do
+    calls = []
+    metaco = Module.new
+    metaco.define_singleton_method(:window_set_mouse_captured) { |_handle, value| calls << value }
+    metaco.define_singleton_method(:poll_events) do |_handle|
+      [{ type: :mouse_move, x: 4.0, y: 9.0, dx: 2.0, dy: 3.0 }, { type: :mouse_move, x: 4.0, y: 9.0, dx: 1.0, dy: 0.0 }]
+    end
+
+    with_metaco(metaco) do |backend|
+      window = RBGL::GUI::Window.new(width: 1, height: 1, backend: backend)
+      assert_equal [true, false], [window.mouse_capture_available?, window.mouse_captured?]
+      window.mouse_captured = true
+      assert_true window.mouse_captured?
+      window.poll_events_raw
+      assert_equal [3.0, -3.0], window.mouse_delta
+      window.mouse_captured = false
+      assert_false window.mouse_captured?
+    end
+    assert_equal [true, false], calls
+  end
+
+  test "capturing the mouse fails clearly with an older metaco and on other backends" do
+    with_metaco(Module.new) do |cocoa|
+      [cocoa, RBGL::GUI::Backend.new(1, 1)].each do |backend|
+        window = RBGL::GUI::Window.new(width: 1, height: 1, backend: backend)
+        assert_false window.mouse_capture_available?
+        assert_raise(RBGL::GUI::BackendUnavailable) { window.mouse_captured = true }
+        assert_false window.mouse_captured?
+      end
+    end
+  end
+
   test "the clipboard of a window reaches metaco" do
     text = nil
     metaco = Module.new
