@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Add `Window#run(wait: true)` and `Window#wait_events` for programs that draw only after input. They sleep until the next event instead of drawing the same frame 60 times per second.
+- Name punctuation, keypad, volume, Japanese, menu, and F13 to F20 keys, Super, and AltGr on every native backend that has them. `key` was a native number for these keys on X11 and Wayland, and for some of them on Cocoa. `keycode` still is.
+- Add `modifiers` to key and mouse events on X11, and make `modifiers` an array of `:shift`, `:control`, `:option`, and `:command` on Wayland, as on Cocoa. It was a hash of bit masks in Wayland key events.
 - Add `Window#fullscreen=`, `Window#fullscreen?`, and `Window#cursor_visible=` on Cocoa, X11, and Wayland.
 - Add `Framebuffer#write` to save an image as PNG, BMP, or PPM, with or without a window.
 - Add `Window#key_down?` for held keys.

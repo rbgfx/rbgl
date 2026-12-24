@@ -15,6 +15,10 @@ module RBGL
       # The X11 numbering. Cocoa has its own.
       BUTTON_NAMES = { 1 => :left, 2 => :middle, 3 => :right }.freeze
 
+      # The bits that X11 and the usual XKB keymaps of Wayland share, with the names of Cocoa.
+      MODIFIER_BITS = { 1 => :shift, 4 => :control, 8 => :option, 64 => :command }.freeze
+      private_constant :MODIFIER_BITS
+
       attr_reader :width, :height, :title
 
       def initialize(width, height, title = "RBGL", **_options)
@@ -72,6 +76,10 @@ module RBGL
       end
 
       protected
+
+      def modifier_names(mask)
+        MODIFIER_BITS.filter_map { |bit, name| name if mask.to_i.anybits?(bit) }
+      end
 
       # Calls the block with 0 to find earlier events, and then with the remaining seconds until it returns true or
       # the time is up.

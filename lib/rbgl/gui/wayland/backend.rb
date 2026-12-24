@@ -186,15 +186,15 @@ module RBGL
           when :xdg_toplevel_configure
             configure_event(window, raw)
           when :key_press, :key_release
-            Event.new(raw[:type], key: raw[:key], keycode: raw[:keycode], modifiers: raw[:modifiers])
+            Event.new(raw[:type], key: raw[:key], keycode: raw[:keycode], modifiers: modifiers(raw))
           when :focus, :blur
             Event.new(raw[:type])
           when :pointer_motion
-            Event.new(:mouse_move, x: raw[:x], y: raw[:y])
+            Event.new(:mouse_move, x: raw[:x], y: raw[:y], modifiers: modifiers(raw))
           when :pointer_button_press
-            Event.new(:mouse_press, button: raw[:button], button_name: BUTTON_NAMES[raw[:button]], x: raw[:x], y: raw[:y])
+            Event.new(:mouse_press, button: raw[:button], button_name: BUTTON_NAMES[raw[:button]], x: raw[:x], y: raw[:y], modifiers: modifiers(raw))
           when :pointer_button_release
-            Event.new(:mouse_release, button: raw[:button], button_name: BUTTON_NAMES[raw[:button]], x: raw[:x], y: raw[:y])
+            Event.new(:mouse_release, button: raw[:button], button_name: BUTTON_NAMES[raw[:button]], x: raw[:x], y: raw[:y], modifiers: modifiers(raw))
           when :pointer_axis
             Event.new(:mouse_scroll, x: raw[:x], y: raw[:y], axis: raw[:axis], value: raw[:value])
           end
@@ -219,7 +219,11 @@ module RBGL
           return unless raw[:type] == :pointer_axis && window_for_event(raw[:surface_id])
 
           horizontal = raw[:axis] == :horizontal
-          Event.new(:scroll, dx: horizontal ? -raw[:value] : 0.0, dy: horizontal ? 0.0 : -raw[:value])
+          Event.new(:scroll, dx: horizontal ? -raw[:value] : 0.0, dy: horizontal ? 0.0 : -raw[:value], modifiers: modifiers(raw))
+        end
+
+        def modifiers(raw)
+          modifier_names(raw[:modifiers]&.values_at(:depressed, :latched, :locked)&.reduce(:|))
         end
 
         def window_for_event(object_id)

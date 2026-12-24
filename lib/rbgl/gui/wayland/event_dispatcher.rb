@@ -87,14 +87,13 @@ module RBGL
             keyboard.blur
           when 3
             _serial, _time, keycode, state = payload.unpack("V4")
-            event = {
+            queue_input_event(
+              keyboard,
               type: state == 1 ? :key_press : :key_release,
               surface_id: keyboard.focused_surface_id,
               key: InputMapper.key(keycode),
               keycode: keycode
-            }
-            event[:modifiers] = keyboard.modifiers.dup unless keyboard.modifiers.empty?
-            @connection.queue_event(event)
+            )
           when 4
             _serial, depressed, latched, locked, group = payload.unpack("V5")
             keyboard.handle_modifiers(
@@ -119,7 +118,8 @@ module RBGL
             queue_pointer_motion(pointer, x, y)
           when 3
             _serial, _time, button, state = payload.unpack("V4")
-            @connection.queue_event(
+            queue_input_event(
+              @connection.seat&.keyboard,
               type: state == 1 ? :pointer_button_press : :pointer_button_release,
               surface_id: pointer.focused_surface_id,
               button: InputMapper.button(button),
@@ -128,7 +128,8 @@ module RBGL
             )
           when 4
             _time, axis, value = payload.unpack("VVl<")
-            @connection.queue_event(
+            queue_input_event(
+              @connection.seat&.keyboard,
               type: :pointer_axis,
               surface_id: pointer.focused_surface_id,
               axis: { 0 => :vertical, 1 => :horizontal }.fetch(axis, axis),
@@ -141,12 +142,18 @@ module RBGL
 
         def queue_pointer_motion(pointer, fixed_x, fixed_y)
           pointer.move(fixed_x / 256.0, fixed_y / 256.0)
-          @connection.queue_event(
+          queue_input_event(
+            @connection.seat&.keyboard,
             type: :pointer_motion,
             surface_id: pointer.focused_surface_id,
             x: pointer.x,
             y: pointer.y
           )
+        end
+
+        def queue_input_event(keyboard, **event)
+          event[:modifiers] = keyboard.modifiers unless keyboard.nil? || keyboard.modifiers.empty?
+          @connection.queue_event(event)
         end
 
         def handle_xdg_toplevel_event(object_id, opcode, payload)

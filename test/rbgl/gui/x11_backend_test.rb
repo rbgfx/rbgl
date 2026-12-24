@@ -691,11 +691,11 @@ class X11ConnectionTest < Test::Unit::TestCase
     connection = build_connection
 
     events = [
-      [[2, 65], ->(data) { data[1, 1] = [65].pack("C") }, { type: :key_press, keycode: 65 }],
-      [[3, 66], ->(data) { data[1, 1] = [66].pack("C") }, { type: :key_release, keycode: 66 }],
-      [[4, 1], ->(data) { data[1, 1] = [1].pack("C"); data[24, 4] = [10, 20].pack("ss") }, { type: :button_press, x: 10, y: 20, button: 1 }],
-      [[5, 2], ->(data) { data[1, 1] = [2].pack("C"); data[24, 4] = [11, 21].pack("ss") }, { type: :button_release, x: 11, y: 21, button: 2 }],
-      [[6, 0], ->(data) { data[24, 4] = [12, 22].pack("ss") }, { type: :motion_notify, x: 12, y: 22 }],
+      [[2, 65], ->(data) { data[1, 1] = [65].pack("C") }, { type: :key_press, keycode: 65, state: 0 }],
+      [[3, 66], ->(data) { data[1, 1] = [66].pack("C") }, { type: :key_release, keycode: 66, state: 0 }],
+      [[4, 1], ->(data) { data[1, 1] = [1].pack("C"); data[24, 4] = [10, 20].pack("ss") }, { type: :button_press, x: 10, y: 20, button: 1, state: 0 }],
+      [[5, 2], ->(data) { data[1, 1] = [2].pack("C"); data[24, 4] = [11, 21].pack("ss") }, { type: :button_release, x: 11, y: 21, button: 2, state: 0 }],
+      [[6, 0], ->(data) { data[24, 4] = [12, 22].pack("ss") }, { type: :motion_notify, x: 12, y: 22, state: 0 }],
       [[9, 0], ->(_data) {}, { type: :focus_in }],
       [[10, 0], ->(_data) {}, { type: :focus_out }],
       [[12, 0], ->(_data) {}, { type: :exposure }],
@@ -800,6 +800,24 @@ class X11ConnectionTest < Test::Unit::TestCase
     assert_equal :one, RBGL::GUI::X11::KeyMapper.key(0x31, fallback: 10)
     assert_equal :a, RBGL::GUI::X11::KeyMapper.key(0x41, fallback: 38)
     assert_equal 200, RBGL::GUI::X11::KeyMapper.key(0, fallback: 200)
+  end
+
+  test "keys that every keyboard has are named alike on X11, Wayland, and Cocoa" do
+    require "rbgl/gui/cocoa/key_mapper"
+    require "rbgl/gui/wayland/input_mapper"
+    # [name, keysym, evdev code, Cocoa code], from the headers of the three systems.
+    [
+      [:minus, 0x2D, 12, 27], [:left_bracket, 0x5B, 26, 33], [:quote, 0x27, 40, 39], [:grave, 0x60, 41, 50],
+      [:period, 0x2E, 52, 47], [:slash, 0x2F, 53, 44], [:keypad_multiply, 0xFFAA, 55, 67], [:caps_lock, 0xFFE5, 58, 57],
+      [:keypad_eight, 0xFFB8, 72, 91], [:keypad_eight, 0xFF97, 72, 91], [:keypad_five, 0xFF9D, 76, 87],
+      [:keypad_zero, 0xFF9E, 82, 82], [:keypad_decimal, 0xFF9F, 83, 65], [:keypad_enter, 0xFF8D, 96, 76],
+      [:left_meta, 0xFFEB, 125, 55], [:right_alt, 0xFE03, 100, 61], [:menu, 0xFF67, 127, 110], [:f20, 0xFFD1, 190, 90],
+      [:kana, 0xFF27, 93, 104], [:yen, 0xA5, 124, 93], [:underscore, 0x5F, 89, 94], [:volume_up, 0x1008FF13, 115, 72]
+    ].each do |name, keysym, evdev, cocoa|
+      names = [RBGL::GUI::X11::KeyMapper.key(keysym, fallback: 0), RBGL::GUI::Wayland::InputMapper.key(evdev), RBGL::GUI::Cocoa::KeyMapper.key(cocoa)]
+      assert_equal [name] * 3, names
+    end
+    assert_equal %i[section keypad_comma eisu], [10, 95, 102].map { |code| RBGL::GUI::Cocoa::KeyMapper.key(code) }
   end
 
   test "pixel encoder uses visual masks and scanline padding" do
@@ -1197,6 +1215,22 @@ class X11BackendTest < Test::Unit::TestCase
     assert_equal [:key_press, :key_release, :mouse_press, :mouse_release, :mouse_move, :resize], events.map(&:type)
     assert_equal :escape, events[0].key
     assert_equal :a, events[1].key
+  end
+
+  test "input events name the held modifiers" do
+    connection = X11ConnectionTest.allocate.send(:build_connection)
+    packets = [[2, 65], [3, 65], [4, 1], [5, 1], [6, 0], [4, 5]].map.with_index do |(type, detail), index|
+      [type, detail].pack("CC").ljust(28, "\0") + [[0x5D, 0, 2, 4, 64, 8][index]].pack("v") + "\0\0"
+    end
+    connection.instance_variable_set(:@transport, RBGL::GUI::X11::Transport.new(X11ConnectionTest::FakeSocket.new(*packets)))
+    connection.instance_variable_set(:@keyboard_mapping, {})
+    backend = RBGL::GUI::X11::Backend.allocate
+    backend.instance_variable_set(:@display, connection)
+    backend.instance_variable_set(:@window, { id: 101, should_close: false })
+    events = 6.times.flat_map { backend.poll_events }
+
+    assert_equal %i[key_press key_release mouse_press mouse_release mouse_move mouse_press scroll], events.map(&:type)
+    assert_equal [%i[shift control option command], [], [], [:control], [:command], [:option], [:option]], events.map(&:modifiers)
   end
 
   test "convert_event closes only matching wm delete messages" do

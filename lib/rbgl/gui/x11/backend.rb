@@ -133,7 +133,7 @@ module RBGL
             events << event if event
             next unless raw_event[:type] == :button_press && WHEEL_DELTAS.key?(raw_event[:button])
 
-            events << Event.new(:scroll, **WHEEL_DELTAS[raw_event[:button]])
+            events << Event.new(:scroll, **WHEEL_DELTAS[raw_event[:button]], modifiers: modifier_names(raw_event[:state]))
           end
 
           events
@@ -189,15 +189,15 @@ module RBGL
         def convert_event(raw)
           case raw[:type]
           when :key_press
-            Event.new(:key_press, key: @display.key_for_keycode(raw[:keycode]), keycode: raw[:keycode])
+            Event.new(:key_press, key: @display.key_for_keycode(raw[:keycode]), keycode: raw[:keycode], modifiers: modifier_names(raw[:state]))
           when :key_release
-            Event.new(:key_release, key: @display.key_for_keycode(raw[:keycode]), keycode: raw[:keycode])
+            Event.new(:key_release, key: @display.key_for_keycode(raw[:keycode]), keycode: raw[:keycode], modifiers: modifier_names(raw[:state]))
           when :button_press
-            Event.new(:mouse_press, x: raw[:x], y: raw[:y], button: raw[:button], button_name: BUTTON_NAMES[raw[:button]])
+            Event.new(:mouse_press, x: raw[:x], y: raw[:y], button: raw[:button], button_name: BUTTON_NAMES[raw[:button]], modifiers: modifier_names(raw[:state]))
           when :button_release
-            Event.new(:mouse_release, x: raw[:x], y: raw[:y], button: raw[:button], button_name: BUTTON_NAMES[raw[:button]])
+            Event.new(:mouse_release, x: raw[:x], y: raw[:y], button: raw[:button], button_name: BUTTON_NAMES[raw[:button]], modifiers: modifier_names(raw[:state]))
           when :motion_notify
-            Event.new(:mouse_move, x: raw[:x], y: raw[:y])
+            Event.new(:mouse_move, x: raw[:x], y: raw[:y], modifiers: modifier_names(raw[:state]))
           when :focus_in
             Event.new(:focus)
           when :focus_out

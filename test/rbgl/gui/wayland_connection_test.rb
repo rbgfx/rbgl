@@ -439,6 +439,22 @@ class WaylandConnectionTest < Test::Unit::TestCase
     ], connection.instance_variable_get(:@pending_events)
   end
 
+  test "handle_event adds the keyboard modifiers to pointer events" do
+    connection = RBGL::GUI::Wayland::Connection.allocate
+    keyboard = RBGL::GUI::Wayland::Keyboard.new(connection, 21)
+    pointer = RBGL::GUI::Wayland::Pointer.new(connection, 22)
+    connection.instance_variable_set(:@objects, { 21 => keyboard, 22 => pointer })
+    connection.instance_variable_set(:@seat, Struct.new(:keyboard).new(keyboard))
+    connection.instance_variable_set(:@pending_events, [])
+
+    connection.send(:handle_event, 21, 4, [9, 4, 0, 0, 0].pack("V5"))
+    connection.send(:handle_event, 22, 2, [100, 1536, 2816].pack("Vl<l<"))
+    connection.send(:handle_event, 22, 3, [9, 100, 0x110, 1].pack("V4"))
+    connection.send(:handle_event, 22, 4, [100, 0, -384].pack("VVl<"))
+
+    assert_equal [4, 4, 4], connection.instance_variable_get(:@pending_events).map { |event| event.dig(:modifiers, :depressed) }
+  end
+
   test "handle_event converts pointer axis events" do
     connection = RBGL::GUI::Wayland::Connection.allocate
     pointer = RBGL::GUI::Wayland::Pointer.new(connection, 22)
@@ -800,9 +816,9 @@ class WaylandBackendTest < Test::Unit::TestCase
     backend.instance_variable_set(
       :@connection,
       FakeConnection.new([
-        { type: :key_press, surface_id: 10, key: :escape, keycode: 1, modifiers: { depressed: 1 } },
+        { type: :key_press, surface_id: 10, key: :escape, keycode: 1, modifiers: { depressed: 5, latched: 8, locked: 2, group: 0 } },
         { type: :pointer_motion, surface_id: 10, x: 12.5, y: 20.0 },
-        { type: :pointer_button_press, surface_id: 10, button: 1, x: 12.5, y: 20.0 },
+        { type: :pointer_button_press, surface_id: 10, button: 1, x: 12.5, y: 20.0, modifiers: { depressed: 64, latched: 0, locked: 0, group: 0 } },
         { type: :pointer_button_release, surface_id: 10, button: 3, x: 12.5, y: 20.0 },
         { type: :pointer_axis, surface_id: 10, axis: :vertical, value: -1.0, x: 12.5, y: 20.0 }
       ])
@@ -812,7 +828,9 @@ class WaylandBackendTest < Test::Unit::TestCase
 
     assert_equal %i[key_press mouse_move mouse_press mouse_release mouse_scroll scroll], events.map(&:type)
     assert_equal :escape, events[0].key
-    assert_equal({ depressed: 1 }, events[0].modifiers)
+    assert_equal %i[shift control option], events[0].modifiers
+    assert_equal [:command], events[2].modifiers
+    assert_empty events[3].modifiers
     assert_equal 12.5, events[1].x
     assert_equal 1, events[2].button
     assert_equal %i[left right], [events[2].button_name, events[3].button_name]
@@ -872,7 +890,7 @@ class WaylandBackendTest < Test::Unit::TestCase
 
     scrolls = backend.poll_events.select { |event| event.type == :scroll }
 
-    assert_equal([{ dx: -2.5, dy: 0.0 }], scrolls.map(&:data))
+    assert_equal([{ dx: -2.5, dy: 0.0, modifiers: [] }], scrolls.map(&:data))
   end
 
   test "close destroys and clears wayland window resources" do

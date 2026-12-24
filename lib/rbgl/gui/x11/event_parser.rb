@@ -20,7 +20,7 @@ module RBGL
             button_event(:button_release, data)
           when 6
             x, y = data[24, 4].unpack("s<s<")
-            { type: :motion_notify, x: x, y: y }
+            { type: :motion_notify, x: x, y: y, state: modifier_state(data) }
           when 9
             { type: :focus_in }
           when 10
@@ -53,7 +53,7 @@ module RBGL
         private
 
         def key_event(type, data)
-          { type: type, keycode: data[1, 1].unpack1("C") }
+          { type: type, keycode: data[1, 1].unpack1("C"), state: modifier_state(data) }
         end
 
         def button_event(type, data)
@@ -62,8 +62,13 @@ module RBGL
             type: type,
             x: x,
             y: y,
-            button: data[1, 1].unpack1("C")
+            button: data[1, 1].unpack1("C"),
+            state: modifier_state(data)
           }
+        end
+
+        def modifier_state(data)
+          data[28, 2].unpack1("v")
         end
 
         def mapping_request(code)
