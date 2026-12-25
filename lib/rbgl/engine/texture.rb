@@ -98,16 +98,19 @@ module RBGL
         new(width, height, colors_from_ppm_samples(samples, max_val))
       end
 
-      def self.from_png(filename)
+      # Reads PNG, JPEG, BMP, and PPM files.
+      def self.from_image(filename)
         begin
           require "tessel"
         rescue LoadError
-          raise ArgumentError, "Texture.from_png requires the tessel gem"
+          raise ArgumentError, "Texture.from_image requires the tessel gem"
         end
 
         image = Tessel.read(filename)
         from_rgba_bytes(image.width, image.height, image.to_rgba_bytes)
       end
+
+      def self.from_png(filename) = from_image(filename)
 
       def self.from_rgba_bytes(width, height, bytes)
         buffer = String.try_convert(bytes)
@@ -212,6 +215,8 @@ module RBGL
         unless normalized.size == expected_size
           raise ArgumentError, "Texture data size mismatch: expected #{expected_size}, got #{normalized.size}"
         end
+
+        return normalized.dup if normalized.all?(ImmutableColor)
 
         normalized.map { |pixel| immutable_color(pixel) }
       end

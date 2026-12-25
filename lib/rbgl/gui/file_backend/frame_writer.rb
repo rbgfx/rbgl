@@ -10,13 +10,15 @@ module RBGL
             PpmWriter.new(binary: ppm_mode == :binary)
           when :bmp
             BmpWriter.new
-          when :png
+          when :png, :jpg
             begin
               require "tessel"
             rescue LoadError
-              raise ArgumentError, "format: :png requires the tessel gem"
+              raise ArgumentError, "format: :#{format} requires the tessel gem"
             end
-            PngWriter.new
+            raise ArgumentError, "format: :jpg requires tessel 0.5.0 or newer" if format == :jpg && !defined?(Tessel::JPEG)
+
+            format == :jpg ? JpgWriter.new : PngWriter.new
           else
             raise ArgumentError, "Unsupported file backend format: #{format}"
           end

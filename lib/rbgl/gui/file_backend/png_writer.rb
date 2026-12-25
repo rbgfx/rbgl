@@ -13,6 +13,12 @@ module RBGL
           image.write(filename)
         end
       end
+
+      class JpgWriter < PngWriter
+        def extension
+          "jpg"
+        end
+      end
     end
   end
 end
