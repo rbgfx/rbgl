@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 - 2026-12-25
 
 - Add `resolution:` to `Window.new`. The program always draws that many pixels, and the window scales the picture to its size, also in full screen, so the frame rate stays the same when the window grows. Mouse positions are in pixels of the picture.
 - Support `Window#clipboard_text`, `Window#clipboard_text=`, and `Window#clipboard_available?` on X11.
-- Emit `:file_drop` with the paths of files that the user drops on a Cocoa window, with a metaco version newer than 0.5.0.
+- Emit `:file_drop` with the paths of files that the user drops on a Cocoa window, with metaco 0.6.0 or newer.
 - Report the right vertical mouse position on Cocoa for events that arrive together with a new window size.
 - Fill every pixel on an edge that two triangles share exactly once. Rounding errors left single pixels empty, or drew them twice, where such an edge ran through the centers of pixels. Triangle corners now lie on a grid of 1/4096 pixel, so colors in an image can differ by one step from earlier versions.
 - Add the blend mode `:add` for fire, sparks, and other light.
