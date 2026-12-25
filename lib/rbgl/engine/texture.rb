@@ -32,6 +32,9 @@ module RBGL
         @filter_mag = FILTER_LINEAR
       end
 
+      # The default output would hold every pixel.
+      def inspect = "#<#{self.class} #{width}x#{height}>"
+
       def sample(u, v, lod: 0)
         if lod.to_f.positive?
           level = mip_level_for(lod)

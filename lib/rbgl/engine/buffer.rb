@@ -178,6 +178,9 @@ module RBGL
         @vertex_count = 0
       end
 
+      # The default output would hold every vertex.
+      def inspect = "#<#{self.class} vertices=#{@vertex_count} attributes=#{@layout.attributes.keys.join(",")}>"
+
       def add_vertex(**attributes)
         validate_attribute_keys!(attributes)
 
@@ -232,6 +235,9 @@ module RBGL
       def initialize(indices = [])
         @indices = validate_indices!(indices)
       end
+
+      # The default output would hold every index.
+      def inspect = "#<#{self.class} indices=#{@indices.size}>"
 
       def indices
         @indices.dup.freeze

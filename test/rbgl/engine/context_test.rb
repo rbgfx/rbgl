@@ -2,6 +2,19 @@
 
 require_relative "../../test_helper"
 
+class InspectTest < Test::Unit::TestCase
+  test "describes large objects without their contents" do
+    indices = RBGL::Engine::IndexBuffer.new([0, 1, 2])
+    vertices = RBGL::Engine::VertexBuffer.from_array(RBGL::Engine::VertexLayout.position_color, [{ position: [0, 0, 0], color: [1, 1, 1, 1] }])
+
+    assert_equal "#<RBGL::Engine::Context 640x480>", RBGL::Engine::Context.new(width: 640, height: 480).inspect
+    assert_equal "#<RBGL::Engine::Framebuffer 640x480>", RBGL::Engine::Framebuffer.new(640, 480).inspect
+    assert_equal "#<RBGL::Engine::Texture 4x2>", RBGL::Engine::Texture.new(4, 2).inspect
+    assert_equal "#<RBGL::Engine::VertexBuffer vertices=1 attributes=position,color>", vertices.inspect
+    assert_equal "#<RBGL::Engine::IndexBuffer indices=3>", indices.inspect
+  end
+end
+
 class ContextTest < Test::Unit::TestCase
   setup do
     @ctx = RBGL::Engine::Context.new(width: 100, height: 100)

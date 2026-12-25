@@ -15,6 +15,9 @@ module RBGL
         @index_buffer = nil
       end
 
+      # The default output would hold every pixel.
+      def inspect = "#<#{self.class} #{@framebuffer.width}x#{@framebuffer.height}>"
+
       def bind_pipeline(pipeline)
         @pipeline = pipeline
       end

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Describe contexts, framebuffers, textures, and buffers in one line at a prompt, as in `#<RBGL::Engine::Context 320x240>`. The inspection of this context had over 8 million characters.
+
 ## 1.2.0 - 2026-12-25
 
 - Add `resolution:` to `Window.new`. The program always draws that many pixels, and the window scales the picture to its size, also in full screen, so the frame rate stays the same when the window grows. Mouse positions are in pixels of the picture.
