@@ -32,6 +32,9 @@ module RBGL
         @depth_buffer = depth_buffer
       end
 
+      # The default output would hold every pixel.
+      def inspect = "#<#{self.class} #{width}x#{height}>"
+
       def color_buffer
         @pixels.map { |pixel| unpack_color(pixel) }
       end
