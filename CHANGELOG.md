@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.1 - 2026-12-25
 
 - Describe contexts, framebuffers, textures, and buffers in one line at a prompt, as in `#<RBGL::Engine::Context 320x240>`. The inspection of this context had over 8 million characters.
 
