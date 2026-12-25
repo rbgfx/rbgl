@@ -301,7 +301,7 @@ window.on(:file_drop) do |event|
 end
 ```
 
-File drops work on Cocoa with a metaco version newer than 0.5.0. Other windows refuse the files and send no event.
+File drops work on Cocoa with metaco 0.6.0 or newer. Other windows refuse the files and send no event.
 
 ## Full screen and cursor
 
