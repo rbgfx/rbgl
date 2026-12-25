@@ -7,10 +7,9 @@ module RBGL
       READERS = {} # rubocop:disable Style/MutableConstant
       private_constant :ACCESSOR_NAME, :READERS
 
-      def initialize(data = {})
+      def initialize(data = nil)
         @data = {}
-        @writer_keys = {}
-        data.to_h.each { |key, value| self[key] = value }
+        data&.to_h&.each { |key, value| self[key] = value }
       end
 
       def method_missing(name, *args)
@@ -77,10 +76,8 @@ module RBGL
       end
 
       def writer_key(name)
-        return @writer_keys[name] if @writer_keys.key?(name)
-
         text = name.to_s
-        @writer_keys[name] = text.end_with?("=") ? text.chomp("=").to_sym : nil
+        text.chomp("=").to_sym if text.end_with?("=")
       end
     end
 

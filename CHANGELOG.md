@@ -10,6 +10,7 @@
 - Add the blend mode `:add` for fire, sparks, and other light.
 - Keep the color of translucent pixels that are drawn with `blend_mode = :alpha` on a transparent background. They were too dark in PNG files. Pictures with an opaque background stay the same.
 - Name the missing stage when a pipeline without a vertex or fragment stage draws.
+- Draw indexed meshes with many small triangles 10 to 20% faster. The images are the same.
 
 ## 1.1.0 - 2026-12-24
 

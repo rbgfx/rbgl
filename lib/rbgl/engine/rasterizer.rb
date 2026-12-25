@@ -36,6 +36,10 @@ module RBGL
         @viewport = @viewport.merge(width: width, height: height)
       end
 
+      def share_vertices(&block)
+        @triangle_renderer.share_vertices(&block)
+      end
+
       def rasterize_triangle(v0, v1, v2, fragment_shader, uniforms, cull_mode: :none,
                              depth_test: true, depth_write: true, blend_mode: :none)
         @triangle_renderer.rasterize(v0, v1, v2, fragment_shader, uniforms, state(
