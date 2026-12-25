@@ -17,6 +17,14 @@ module RBGL
           @edge_function = edge_function
         end
 
+        # Calculates the screen position of each vertex once during the block, in which the vertices must not change.
+        def share_vertices
+          @screen_positions = {}.compare_by_identity
+          yield
+        ensure
+          @screen_positions = nil
+        end
+
         def rasterize(v0, v1, v2, fragment_shader, uniforms, state)
           p0 = screen_position(v0)
           p1 = screen_position(v1)
@@ -31,9 +39,7 @@ module RBGL
           inverse_w0 = @interpolator.inverse_clip_w(v0[:position])
           inverse_w1 = @interpolator.inverse_clip_w(v1[:position])
           inverse_w2 = @interpolator.inverse_clip_w(v2[:position])
-          interpolation_plan = @interpolator.prepare_triangle(v0, v1, v2)
-          attributes = ShaderIO.new
-          fragment_output = ShaderIO.new
+          interpolation_plan = attributes = fragment_output = nil
 
           x = min_x + 0.5
           y = min_y + 0.5
@@ -86,6 +92,12 @@ module RBGL
                 screen_w2 = w2 * inv_area
                 depth = (z0 * screen_w0) + (z1 * screen_w1) + (z2 * screen_w2)
                 unless depth_test && depth >= depth_buffer[(pixel_y * width) + pixel_x]
+                  # Many small triangles cover no pixel center, or are hidden.
+                  unless interpolation_plan
+                    interpolation_plan = @interpolator.prepare_triangle(v0, v1, v2)
+                    attributes = ShaderIO.new
+                    fragment_output = ShaderIO.new
+                  end
                   corrected_w0 = screen_w0 * inverse_w0
                   corrected_w1 = screen_w1 * inverse_w1
                   corrected_w2 = screen_w2 * inverse_w2
@@ -124,6 +136,12 @@ module RBGL
         private
 
         def screen_position(vertex)
+          return calculate_screen_position(vertex) unless @screen_positions
+
+          @screen_positions[vertex] ||= calculate_screen_position(vertex)
+        end
+
+        def calculate_screen_position(vertex)
           point = @viewport_transform.call(vertex[:position])
           Larb::Vec3.new(
             (point.x * STEPS_PER_PIXEL).round / STEPS_PER_PIXEL,

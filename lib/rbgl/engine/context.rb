@@ -58,7 +58,7 @@ module RBGL
         invalid_index = indices.find { |index| index >= @vertex_buffer.vertex_count }
         raise ArgumentError, "Vertex index out of bounds: #{invalid_index}" if invalid_index
 
-        draw_vertices(mode, indices, vertex_cache: {})
+        @rasterizer.share_vertices { draw_vertices(mode, indices, vertex_cache: {}) }
       end
 
       def width
