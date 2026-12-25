@@ -9,7 +9,7 @@ require_relative "file_backend/png_writer"
 module RBGL
   module GUI
     class FileBackend < Backend
-      SUPPORTED_FORMATS = %i[ppm bmp png].freeze
+      SUPPORTED_FORMATS = %i[ppm bmp png jpg].freeze
       PPM_MODES = %i[ascii binary].freeze
 
       attr_reader :max_frames, :output_dir

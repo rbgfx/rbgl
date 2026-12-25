@@ -158,7 +158,7 @@ end
 - `draw_elements` draws the vertices that the index buffer names, and `draw_arrays` draws them in their order. Both accept `:triangles`, `:triangle_strip`, `:triangle_fan`, `:lines`, and `:points`.
 - The depth test is on. Only triangles whose corners appear counterclockwise are drawn, unless you set `pipeline.cull_mode` to `:none` or `:front`. For translucent colors, set `pipeline.blend_mode = :alpha`, and draw from back to front. For fire, sparks, and other light, `:add` adds the color times its alpha to the picture. The order does not matter then, but set `pipeline.depth_write = false`, so that nothing hides the light behind it.
 - For an image with a transparent background, clear with `Color.transparent`.
-- `Framebuffer#write` saves `.png`, `.bmp`, and `.ppm` files. It also takes a screenshot of a window with `window.context.framebuffer.write("shot.png")`. PNG files require the `tessel` gem.
+- `Framebuffer#write` saves `.png`, `.jpg`, `.bmp`, and `.ppm` files. It also takes a screenshot of a window with `window.context.framebuffer.write("shot.png")`. PNG files require the `tessel` gem, and JPEG files its version 0.5.0 or newer.
 - [Riggle](https://github.com/rbgfx/riggle) loads OBJ and glTF models into these buffers, and the [Larb](https://github.com/rbgfx/larb) README shows how to find the object under the mouse.
 
 Shaders run in Ruby for every pixel. Start programs with `ruby --yjit` to render about twice as fast.
@@ -202,10 +202,10 @@ context.draw_arrays(:points, 0, particles.vertex_count)
 
 ## Textures
 
-Load a PNG with `Texture.from_png` and pass it as a uniform:
+Load a PNG or JPEG file with `Texture.from_image` and pass it as a uniform:
 
 ```ruby
-sprite = Texture.from_png("sprite.png")
+sprite = Texture.from_image("sprite.png")
 sprite.wrap_s = :clamp
 sprite.filter_mag = :nearest
 context.set_uniform(:sprite, sprite)
@@ -219,7 +219,7 @@ fragment do |input, uniforms, output|
 end
 ```
 
-`Texture.from_png` requires the `tessel` gem. `Texture.from_ppm` reads PPM files, and `Texture.from_rgba_bytes(width, height, bytes)` takes top-down RGBA bytes from any other source.
+`Texture.from_image` requires the `tessel` gem, and version 0.5.0 or newer for JPEG files. `Texture.from_ppm` reads PPM files, and `Texture.from_rgba_bytes(width, height, bytes)` takes top-down RGBA bytes from any other source.
 
 ## Fragment discard
 
@@ -296,8 +296,8 @@ A `:file_drop` event reports the files and folders that the user dragged onto th
 
 ```ruby
 window.on(:file_drop) do |event|
-  path = event.paths.find { |name| name.downcase.end_with?(".png") }
-  texture = RBGL::Engine::Texture.from_png(path) if path
+  path = event.paths.find { |name| name.downcase.end_with?(".png", ".jpg") }
+  texture = RBGL::Engine::Texture.from_image(path) if path
 end
 ```
 
@@ -434,7 +434,7 @@ window = RBGL::GUI::Window.new(
 )
 ```
 
-Supported formats are `:ppm`, `:bmp`, and optional `:png`. For PPM, select `ppm_mode: :ascii` or `ppm_mode: :binary`. PNG output requires the `tessel` gem. Set `max_frames: nil` only when an unlimited output sequence is intentional.
+Supported formats are `:ppm`, `:bmp`, and optional `:png` and `:jpg`. For PPM, select `ppm_mode: :ascii` or `ppm_mode: :binary`. PNG output requires the `tessel` gem, and JPEG output its version 0.5.0 or newer. Set `max_frames: nil` only when an unlimited output sequence is intentional.
 
 ## Examples and development
 
@@ -454,5 +454,5 @@ Bug reports and pull requests are welcome at [rbgfx/rbgl](https://github.com/rbg
 ## License
 
 RBGL and the examples distributed in this repository are available under the [MIT License](LICENSE).
-The file backend writes PPM and BMP directly, and delegates PNG output to the
-optional `tessel` gem when `format: :png` is selected.
+The file backend writes PPM and BMP directly, and delegates PNG and JPEG output to the
+optional `tessel` gem when `format: :png` or `format: :jpg` is selected.

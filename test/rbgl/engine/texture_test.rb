@@ -284,7 +284,7 @@ class TextureTest < Test::Unit::TestCase
     assert_raise(ArgumentError) { RBGL::Engine::Texture.from_rgba_bytes(0, 1, "") }
   end
 
-  test "from_png loads PNG file" do
+  test "from_image loads PNG file" do
     begin
       require "tessel"
     rescue LoadError
@@ -296,7 +296,8 @@ class TextureTest < Test::Unit::TestCase
       pixels = [255, 0, 0, 255, 0, 0, 255, 128].pack("C*")
       Tessel::Image.from_rgba(2, 1, pixels).write(png_file)
 
-      tex = RBGL::Engine::Texture.from_png(png_file)
+      tex = RBGL::Engine::Texture.from_image(png_file)
+      assert_equal tex.data.map(&:to_a), RBGL::Engine::Texture.from_png(png_file).data.map(&:to_a)
 
       assert_equal [2, 1], [tex.width, tex.height]
       assert_equal [1.0, 0.0, 0.0, 1.0], tex.get_pixel(0, 0).to_a

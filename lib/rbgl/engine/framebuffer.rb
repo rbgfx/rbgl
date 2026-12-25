@@ -119,11 +119,11 @@ module RBGL
         self.class.from_bgra_bytes(width, @height / factor, pixels.pack("V*"))
       end
 
-      # Saves the image as PNG, BMP, or binary PPM. The extension of the path selects the format.
+      # Saves the image as PNG, JPEG, BMP, or binary PPM. The extension of the path selects the format.
       def write(path)
-        extension = File.extname(path).downcase
-        unless %w[.png .bmp .ppm].include?(extension)
-          raise ArgumentError, "Cannot save #{path}: use a .png, .bmp, or .ppm file name"
+        extension = File.extname(path).downcase.sub("jpeg", "jpg")
+        unless %w[.png .jpg .bmp .ppm].include?(extension)
+          raise ArgumentError, "Cannot save #{path}: use a .png, .jpg, .bmp, or .ppm file name"
         end
 
         GUI::FileBackend::FrameWriter.build(extension.delete_prefix(".").to_sym, ppm_mode: :binary).write(path.to_s, self)

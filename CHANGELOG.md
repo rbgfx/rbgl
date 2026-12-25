@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Load photos as textures with `Texture.from_image`, which reads PNG, JPEG, BMP, and PPM files. `from_png` still works. JPEG files need tessel 0.5.0 or newer.
+- Save JPEG files with `Framebuffer#write` and with `format: :jpg` of the file backend.
+- Create textures from RGBA bytes in about half the time.
+
 ## 1.2.1 - 2026-12-25
 
 - Describe contexts, framebuffers, textures, and buffers in one line at a prompt, as in `#<RBGL::Engine::Context 320x240>`. The inspection of this context had over 8 million characters.

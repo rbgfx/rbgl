@@ -345,8 +345,24 @@ class FramebufferTest < Test::Unit::TestCase
     end
   end
 
+  test "write saves JPEG files with tessel 0.5.0 or newer" do
+    Dir.mktmpdir do |directory|
+      %w[a.jpg a.JPEG].each do |name|
+        path = File.join(directory, name)
+        if defined?(Tessel::JPEG)
+          @fb.write(path)
+          assert_equal [@fb.width, @fb.height], [Tessel.read(path).width, Tessel.read(path).height]
+          assert_equal "\xFF\xD8".b, File.binread(path, 2)
+        else
+          error = assert_raise(ArgumentError) { @fb.write(path) }
+          assert_equal "format: :jpg requires tessel 0.5.0 or newer", error.message
+        end
+      end
+    end
+  end
+
   test "write rejects other extensions" do
-    %w[shot.jpg shot].each do |path|
+    %w[shot.webp shot].each do |path|
       error = assert_raise(ArgumentError) { @fb.write(path) }
       assert_includes error.message, "Cannot save #{path}"
     end
