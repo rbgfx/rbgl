@@ -305,6 +305,28 @@ class TextureTest < Test::Unit::TestCase
     end
   end
 
+  test "from_image turns a photo upright" do
+    begin
+      require "tessel"
+    rescue LoadError
+      omit("tessel gem is not installed")
+    end
+    omit("needs Tessel 0.4") unless Tessel::Image.method_defined?(:upright)
+
+    Dir.mktmpdir do |directory|
+      # A red and a blue pixel side by side, which the Exif data turns by 90 degrees.
+      png = Tessel::PNG.encode(Tessel::Image.from_rgba(2, 1, [255, 0, 0, 255, 0, 0, 255, 255].pack("C*")))
+      exif = "MM\0*".b + [8, 1, 0x112, 3, 1, 6, 0].pack("NnnnNnn")
+      chunk = [exif.bytesize].pack("N") + "eXIf" + exif + [Zlib.crc32("eXIf".b + exif)].pack("N")
+      path = File.join(directory, "photo.png")
+      File.binwrite(path, png.byteslice(0, 33) + chunk + png.byteslice(33..))
+
+      tex = RBGL::Engine::Texture.from_image(path)
+      assert_equal [1, 2], [tex.width, tex.height]
+      assert_equal [1.0, 0.0, 0.0, 1.0], tex.get_pixel(0, 0).to_a
+    end
+  end
+
   test "from_ppm loads PPM file" do
     Dir.mktmpdir do |tmpdir|
       ppm_file = File.join(tmpdir, "test.ppm")
