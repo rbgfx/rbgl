@@ -55,8 +55,10 @@ class ShaderIOTest < Test::Unit::TestCase
 
   test "an unknown name lists the names that exist" do
     io = RBGL::Engine::ShaderIO.new(position: 1, uv: 2)
-    assert_equal "ShaderIO has no 'color'; it has position, uv", assert_raise(NoMethodError) { io.color }.message
-    assert_equal "Uniforms has no 'mvp'; it has nothing", assert_raise(NoMethodError) { RBGL::Engine::Uniforms.new.mvp }.message
+    # Ruby 3.1 appends the source line to the message.
+    message = ->(error) { error.message.lines.first.chomp }
+    assert_equal "ShaderIO has no 'color'; it has position, uv", message.call(assert_raise(NoMethodError) { io.color })
+    assert_equal "Uniforms has no 'mvp'; it has nothing", message.call(assert_raise(NoMethodError) { RBGL::Engine::Uniforms.new.mvp })
   end
 
   test "names used on one instance stay undefined on another" do
