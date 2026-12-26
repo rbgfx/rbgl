@@ -442,6 +442,42 @@ class ContextTest < Test::Unit::TestCase
     end
   end
 
+  test "wireframe draws the edges of the triangles that face the camera" do
+    setup_triangle
+    @pipeline.wireframe = true
+    @ctx.draw_arrays(:triangles, 0, 3)
+
+    edges = colored_pixel_count
+    assert_operator edges, :>, 100
+    assert_operator edges, :<, 200
+    assert_equal 0, @ctx.framebuffer.get_pixel(50, 60).r
+    assert_operator @ctx.framebuffer.get_pixel(50, 26).r, :>, 0.9
+    { back: 0, front: edges, none: edges }.each do |mode, count|
+      @ctx.clear
+      @pipeline.cull_mode = mode
+      @ib = RBGL::Engine::IndexBuffer.new([0, 2, 1])
+      @ctx.bind_index_buffer(@ib)
+      @ctx.draw_elements(:triangles, 3)
+      assert_equal count, colored_pixel_count, mode.to_s
+    end
+  end
+
+  test "wireframe draws no edge where the image cuts a triangle" do
+    @pipeline.wireframe = true
+    @ctx.bind_pipeline(@pipeline)
+    # The first corner is behind the camera.
+    [[0, 9, 0, -1], [-0.5, -0.5, 0, 1], [0.5, -0.5, 0, 1]].each { |position| @vb.add_vertex(position: Larb::Vec4.new(*position), color: Larb::Color.white) }
+    @ctx.bind_vertex_buffer(@vb)
+    [:front, :back].each do |mode|
+      @ctx.clear
+      @pipeline.cull_mode = mode
+      @ctx.draw_arrays(:triangles, 0, 3)
+      solid = drawn_as_solid
+      assert_equal solid, colored_pixel_count.positive?, mode.to_s
+    end
+    assert_raise(ArgumentError) { @pipeline.wireframe = 1 }
+  end
+
   test "point_size sets the footprint of drawn points" do
     @pipeline.point_size = 4
     @ctx.bind_pipeline(@pipeline)
@@ -457,6 +493,17 @@ class ContextTest < Test::Unit::TestCase
   end
 
   private
+
+  # Whether the triangle appears without wireframe.
+  def drawn_as_solid
+    solid = RBGL::Engine::Context.new(width: 100, height: 100)
+    pipeline = @pipeline.dup
+    pipeline.wireframe = false
+    solid.bind_pipeline(pipeline)
+    solid.bind_vertex_buffer(@vb)
+    solid.draw_arrays(:triangles, 0, 3)
+    solid.framebuffer.depth_buffer.any?(&:finite?)
+  end
 
   def setup_triangle
     @ctx.bind_pipeline(@pipeline)

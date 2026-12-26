@@ -157,6 +157,7 @@ end
 - `VertexLayout` offers `position_only`, `position_color`, `position_normal_uv`, and `position_normal_uv_color`. Describe any other layout with a block, such as `VertexLayout.new { attribute :position, 3; attribute :normal, 3 }`.
 - `draw_elements` draws the vertices that the index buffer names, and `draw_arrays` draws them in their order. Both accept `:triangles`, `:triangle_strip`, `:triangle_fan`, `:lines`, and `:points`.
 - The depth test is on. Only triangles whose corners appear counterclockwise are drawn, unless you set `pipeline.cull_mode` to `:none` or `:front`. For translucent colors, set `pipeline.blend_mode = :alpha`, and draw from back to front. For fire, sparks, and other light, `:add` adds the color times its alpha to the picture. The order does not matter then, but set `pipeline.depth_write = false`, so that nothing hides the light behind it.
+- Set `pipeline.wireframe = true` to draw only the edges of the triangles, for example to check a model.
 - For an image with a transparent background, clear with `Color.transparent`.
 - `Framebuffer#write` saves `.png`, `.jpg`, `.bmp`, and `.ppm` files. It also takes a screenshot of a window with `window.context.framebuffer.write("shot.png")`. PNG files require the `tessel` gem, and JPEG files its version 0.5.0 or newer.
 - [Riggle](https://github.com/rbgfx/riggle) loads OBJ and glTF models into these buffers, and the [Larb](https://github.com/rbgfx/larb) README shows how to find the object under the mouse.

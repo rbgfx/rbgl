@@ -169,6 +169,7 @@ module RBGL
 
       def draw_triangle(v0, v1, v2)
         return unless v0 && v1 && v2
+        return draw_edges(v0, v1, v2) if @pipeline.wireframe
 
         clip_triangle(v0, v1, v2).each do |triangle|
           @rasterizer.rasterize_triangle(
@@ -178,6 +179,22 @@ module RBGL
             **rasterizer_state
           )
         end
+      end
+
+      # The edges are clipped one by one, so that a cut triangle gets no edge along the border of the image.
+      def draw_edges(*vertices)
+        return if culled?(*vertices.map { |vertex| vertex[:position] })
+
+        vertices.each_with_index { |vertex, index| draw_line(vertices[index - 1], vertex) }
+      end
+
+      # The sign of this determinant tells the winding also for triangles that reach behind the camera.
+      def culled?(*positions)
+        return false if @pipeline.cull_mode == :none
+
+        a, b, c = positions.map { |position| Larb::Vec3.new(position.x, position.y, position.is_a?(Larb::Vec4) ? position.w : 1) }
+        winding = a.dot(b.cross(c))
+        @pipeline.cull_mode == :back ? winding <= 0 : winding >= 0
       end
 
       def draw_line(v0, v1)

@@ -7,7 +7,7 @@ module RBGL
       VALID_BLEND_MODES = %i[none alpha add].freeze
 
       attr_accessor :vertex_shader, :fragment_shader
-      attr_reader :depth_test, :depth_write, :cull_mode, :blend_mode, :point_size
+      attr_reader :depth_test, :depth_write, :cull_mode, :blend_mode, :point_size, :wireframe
 
       def initialize
         @vertex_shader = nil
@@ -17,6 +17,7 @@ module RBGL
         self.cull_mode = :back
         self.blend_mode = :none
         self.point_size = 1
+        self.wireframe = false
       end
 
       def self.create(&block)
@@ -39,6 +40,11 @@ module RBGL
 
       def depth_write=(value)
         @depth_write = validate_boolean!(:depth_write, value)
+      end
+
+      # Draws only the edges of triangles.
+      def wireframe=(value)
+        @wireframe = validate_boolean!(:wireframe, value)
       end
 
       def cull_mode=(value)
