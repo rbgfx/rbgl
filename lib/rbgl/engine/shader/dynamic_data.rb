@@ -19,6 +19,9 @@ module RBGL
         elsif (writer = writer_key(name))
           define_accessor(name)
           self[writer] = args.first
+        elsif args.empty?
+          names = @data.empty? ? "nothing" : @data.keys.join(", ")
+          raise NoMethodError.new("#{self.class.name[/\w+\z/]} has no '#{name}'; it has #{names}", name, receiver: self)
         else
           super
         end

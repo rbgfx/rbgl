@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- List the names that exist when a shader reads an unknown attribute, varying, or uniform.
+
 ## 1.4.0 - 2026-12-26
 
 - Draw only the edges of triangles with `Pipeline#wireframe=`.
