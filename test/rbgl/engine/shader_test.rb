@@ -53,6 +53,12 @@ class ShaderIOTest < Test::Unit::TestCase
     assert_raise(NoMethodError) { io.missing }
   end
 
+  test "an unknown name lists the names that exist" do
+    io = RBGL::Engine::ShaderIO.new(position: 1, uv: 2)
+    assert_equal "ShaderIO has no 'color'; it has position, uv", assert_raise(NoMethodError) { io.color }.message
+    assert_equal "Uniforms has no 'mvp'; it has nothing", assert_raise(NoMethodError) { RBGL::Engine::Uniforms.new.mvp }.message
+  end
+
   test "names used on one instance stay undefined on another" do
     used = RBGL::Engine::ShaderIO.new
     used.shared_name = 1
@@ -136,7 +142,8 @@ class UniformsTest < Test::Unit::TestCase
   test "raises on missing getter methods" do
     uniforms = RBGL::Engine::Uniforms.new
 
-    assert_raise(NoMethodError) { uniforms.time }
+    error = assert_raise(NoMethodError) { uniforms.time }
+    assert_equal [:time, uniforms], [error.name, error.receiver]
   end
 end
 
