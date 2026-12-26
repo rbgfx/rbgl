@@ -107,6 +107,8 @@ module RBGL
         end
 
         image = Tessel.read(filename)
+        # Phones store many photos sideways.
+        image = image.upright if image.respond_to?(:upright)
         from_rgba_bytes(image.width, image.height, image.to_rgba_bytes)
       end
 

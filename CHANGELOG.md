@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Draw only the edges of triangles with `Pipeline#wireframe=`.
+- Turn photos upright in `Texture.from_image`. Photos from a phone lay on their side.
 
 ## 1.3.0 - 2026-12-25
 
