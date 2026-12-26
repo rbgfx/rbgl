@@ -222,6 +222,65 @@ end
 
 `Texture.from_image` requires the `tessel` gem, and version 0.5.0 or newer for JPEG files. `Texture.from_ppm` reads PPM files, and `Texture.from_rgba_bytes(width, height, bytes)` takes top-down RGBA bytes from any other source.
 
+## Shadows and other passes
+
+A shader can use what another `Context` has drawn. This complete example first draws the scene from the lamp, where only the depth matters. The second pass looks up that depth to find the pixels that the lamp cannot see:
+
+<!-- rbgl-doctest: shadow -->
+```ruby
+require "rbgl"
+
+include Larb
+include RBGL::Engine
+
+ground = [[-3, 0, 3], [3, 0, 3], [3, 0, -3], [-3, 0, 3], [3, 0, -3], [-3, 0, -3]]
+pyramid = [[-1, 1], [1, 1], [1, -1], [-1, -1], [-1, 1]].each_cons(2).flat_map { |(a, b), (c, d)| [[a, 0.5, b], [c, 0.5, d], [0, 2, 0]] }
+base = [[-1, 0.5, 1], [1, 0.5, -1], [1, 0.5, 1], [-1, 0.5, 1], [-1, 0.5, -1], [1, 0.5, -1]]
+vertices = (ground + pyramid + base).map.with_index do |corner, index|
+  { position: Vec3[*corner], color: index < ground.size ? Color.from_hex("#c0c8d0") : Color.from_hex("#f0a040") }
+end
+buffer = VertexBuffer.from_array(VertexLayout.position_color, vertices)
+lamp = Mat4.orthographic(-5, 5, -5, 5, 1, 20) * Mat4.look_at(Vec3[6, 6, 3], Vec3.zero, Vec3.up)
+
+depth_pass = Context.new(width: 256, height: 256)
+depth_pass.bind_pipeline(Pipeline.create do
+  vertex { |input, uniforms, output| output.position = uniforms.lamp * input.position.to_vec4 }
+  fragment { |_input, _uniforms, output| output.color = Color.white }
+end)
+depth_pass.bind_vertex_buffer(buffer)
+depth_pass.set_uniform(:lamp, lamp)
+depth_pass.draw_arrays(:triangles, 0, vertices.size)
+
+context = Context.new(width: 320, height: 240)
+context.clear(color: Color.from_hex("#101827"))
+context.bind_pipeline(Pipeline.create do
+  vertex do |input, uniforms, output|
+    output.position = uniforms.camera * input.position.to_vec4
+    output.seen = (uniforms.lamp * input.position.to_vec4).xyz * 0.5 + Vec3[0.5, 0.5, 0.5]
+    output.color = input.color
+  end
+
+  fragment do |input, uniforms, output|
+    seen = input.seen
+    nearest = uniforms.shadows.get_depth((seen.x * 256).to_i, ((1 - seen.y) * 256).to_i)
+    light = seen.z > nearest + 0.01 ? 0.4 : 1.0
+    output.color = Color.rgb(input.color.r * light, input.color.g * light, input.color.b * light)
+  end
+end)
+context.bind_vertex_buffer(buffer)
+context.set_uniforms(
+  camera: Mat4.perspective(Math::PI / 4, context.aspect_ratio, 0.1, 100) * Mat4.look_at(Vec3[-3, 5, 7], Vec3.zero, Vec3.up),
+  lamp: lamp,
+  shadows: depth_pass.framebuffer
+)
+context.draw_arrays(:triangles, 0, vertices.size)
+context.framebuffer.write("shadow.png")
+```
+
+`Framebuffer#get_depth(x, y)` counts from the top left. It returns 0 for the nearest depth, 1 for the farthest, and `Float::INFINITY` where nothing is drawn. Points are placed from -1 to 1, so the example halves them and adds 0.5. The 0.01 keeps surfaces from shading themselves.
+
+To change a finished picture, for example to blur it, make a texture of its colors with `Texture.from_rgba_bytes(width, height, context.framebuffer.to_rgba_bytes)`, and draw that on two triangles that fill the next context.
+
 ## Fragment discard
 
 Call `discard` in a fragment stage to drop the fragment. Neither color nor depth is written, so cut-out sprites work without sorting:
