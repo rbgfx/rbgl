@@ -210,7 +210,13 @@ module RBGL
       end
 
       def load_rgba_bytes(buffer)
-        @pixels = validate_pixel_bytes(buffer).unpack("N*").map { |pixel| (pixel >> 8) | ((pixel & 0xFF) << 24) }
+        bytes = validate_pixel_bytes(buffer)
+        if bytes.getbyte(-1) == 255
+          # RGBA read one byte earlier is ARGB with the alpha of the pixel before, which is right when all are opaque.
+          pixels = [255, bytes].pack("Ca*").unpack("N*")
+          return @pixels = pixels if pixels.min >= OPAQUE_BLACK
+        end
+        @pixels = bytes.unpack("N*").map { |pixel| (pixel >> 8) | ((pixel & 0xFF) << 24) }
       end
 
       def load_bgra_bytes(buffer)
