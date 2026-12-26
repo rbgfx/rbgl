@@ -111,12 +111,11 @@ module RBGL
         end
 
         width = @width / factor
-        pixels = @pixels.each_slice(@width * factor).flat_map do |rows|
-          Array.new(width) do |x|
-            average_pixels(Array.new(factor) { |y| rows[(y * @width) + (x * factor), factor] }.flatten!(1))
-          end
+        height = @height / factor
+        pixels = Array.new(width * height) do |index|
+          average_block(((index / width) * @width * factor) + (index % width * factor), factor)
         end
-        self.class.from_bgra_bytes(width, @height / factor, pixels.pack("V*"))
+        self.class.from_bgra_bytes(width, height, pixels.pack("V*"))
       end
 
       # Saves the image as PNG, JPEG, BMP, or binary PPM. The extension of the path selects the format.
@@ -178,6 +177,37 @@ module RBGL
         bytes = yield(pixels)
         @conversion = [format, pixels, bytes].freeze unless frozen?
         bytes.dup
+      end
+
+      def average_block(start, size)
+        first = @pixels[start]
+        opaque = 0xFF000000
+        same = true
+        red = green = blue = 0
+        row = start
+        last = start + (size * @width)
+        while row < last
+          index = row
+          row_end = row + size
+          while index < row_end
+            pixel = @pixels[index]
+            opaque &= pixel
+            same = false if pixel != first
+            red += pixel & 0xFF0000
+            green += pixel & 0xFF00
+            blue += pixel & 0xFF
+            index += 1
+          end
+          row += @width
+        end
+        return first > 0xFFFFFF ? first : 0 if same
+
+        count = size * size
+        if opaque == 0xFF000000
+          half = count / 2
+          return pack_bytes(((red >> 16) + half) / count, ((green >> 8) + half) / count, (blue + half) / count, 255)
+        end
+        average_pixels(Array.new(size) { |y| @pixels[start + (y * @width), size] }.flatten!(1))
       end
 
       # Colors count by their alpha, so that transparent pixels do not darken the edges next to them.

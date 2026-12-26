@@ -4,6 +4,7 @@
 
 - List the names that exist when a shader reads an unknown attribute, varying, or uniform.
 - Read opaque RGBA pixels in about half the time, as in `Framebuffer.from_rgba_bytes`.
+- Shrink most images with `Framebuffer#downsample` in a quarter of the time with YJIT, and in 60% of it without.
 
 ## 1.4.0 - 2026-12-26
 

@@ -327,6 +327,21 @@ class FramebufferTest < Test::Unit::TestCase
     assert_equal [0x80FF0000, 0], fb.downsample.to_bgra_bytes.unpack("V*")
   end
 
+  test "downsample rounds the average of opaque pixels, and keeps blocks of one color" do
+    random = Random.new(1)
+    [2, 3].each do |factor|
+      pixels = Array.new(factor * factor) { [random.rand(256), random.rand(256), random.rand(256), 255] }
+      expected = pixels.transpose.map { |values| (values.sum / values.length.to_f).round }
+      fb = RBGL::Engine::Framebuffer.from_rgba_bytes(factor, factor, pixels.flatten.pack("C*"))
+      assert_equal expected, fb.downsample(factor).to_rgba_bytes.bytes
+    end
+
+    { [9, 8, 7, 100] => [9, 8, 7, 100], [9, 8, 7, 0] => [0, 0, 0, 0] }.each do |color, expected|
+      fb = RBGL::Engine::Framebuffer.from_rgba_bytes(2, 2, (color * 4).pack("C*"))
+      assert_equal expected, fb.downsample.to_rgba_bytes.bytes
+    end
+  end
+
   test "downsample rejects factors that do not divide the image" do
     [0, -1, 1.5, "2", nil].each { |factor| assert_raise(ArgumentError) { @fb.downsample(factor) } }
     error = assert_raise(ArgumentError) { @fb.downsample(3) }
