@@ -135,15 +135,15 @@ class X11ClipboardTest < Test::Unit::TestCase
 
     assert_true viewer.clipboard_available?
     assert_nil viewer.clipboard_text
-    editor.clipboard_text = "日本語 text"
+    copy(editor, "日本語 text")
     assert_equal "日本語 text", editor.clipboard_text
     assert_equal "日本語 text", answering(editor) { viewer.clipboard_text }
 
-    viewer.clipboard_text = ""
+    copy(viewer, "")
     assert_equal "", viewer.clipboard_text
     assert_equal "", answering(viewer) { editor.clipboard_text }
 
-    editor.clipboard_text = "again"
+    copy(editor, "again")
     assert_empty editor.poll_events_raw
     assert_equal "again", answering(editor) { viewer.clipboard_text }
   end
@@ -152,7 +152,7 @@ class X11ClipboardTest < Test::Unit::TestCase
     editor = open_window(maximum_request_length: 64)
     viewer = open_window
     text = "あいうえお" * 100
-    editor.clipboard_text = text
+    copy(editor, text)
 
     assert_equal text, answering(editor) { viewer.clipboard_text }
     assert_operator @server.requests.count { |opcode, _length| opcode == 18 }, :>, 5
@@ -163,7 +163,7 @@ class X11ClipboardTest < Test::Unit::TestCase
     viewer = open_window
     owner = open_window
     connection = connection_of(owner)
-    connection.set_selection_owner(0x2000, :clipboard)
+    own_clipboard(connection)
     sender = Thread.new do
       request = connection.wait_for_event(2) { |event| event[:type] == :selection_request }
       send_part = lambda do |type, data, format|
@@ -186,7 +186,7 @@ class X11ClipboardTest < Test::Unit::TestCase
   test "keeps other events while it waits, and gives up on a program that does not answer" do
     viewer = open_window
     owner = open_window
-    connection_of(owner).set_selection_owner(0x2000, :clipboard)
+    own_clipboard(connection_of(owner))
     @server.send_event(0x1000, 9, 0, 0)
 
     assert_nil viewer.clipboard_text
@@ -195,7 +195,7 @@ class X11ClipboardTest < Test::Unit::TestCase
 
   test "a program that vanished or asks for a picture does no harm" do
     editor = open_window
-    editor.clipboard_text = "text"
+    copy(editor, "text")
     clipboard, utf8, picture = [:clipboard, :utf8_string, "image/png"].map { |name| connection_of(editor).atom(name) }
 
     [[0x9000, utf8], [0x9000, picture]].each { |requestor, target| @server.send_event(0x1000, 30, 0, 0, 0, 0x1000, requestor, clipboard, target, 0) }
@@ -209,7 +209,7 @@ class X11ClipboardTest < Test::Unit::TestCase
   test "offers its formats to a program that asks for them" do
     editor = open_window
     other = connection_of(open_window)
-    editor.clipboard_text = "text"
+    copy(editor, "text")
     other.convert_selection(0x2000, :clipboard, :targets, :answer)
     answering(editor) { other.wait_for_event(2) { |event| event[:type] == :selection_notify } }
 
@@ -233,9 +233,9 @@ class X11ClipboardTest < Test::Unit::TestCase
         RBGL::GUI::Window.new(width: 8, height: 8, backend: backend)
       end
       assert_nil viewer.clipboard_text
-      editor.clipboard_text = text
+      copy(editor, text)
       assert_equal text, answering(editor) { viewer.clipboard_text }
-      viewer.clipboard_text = "short"
+      copy(viewer, "short")
       assert_equal "short", viewer.clipboard_text
       assert_equal "short", answering(viewer) { editor.clipboard_text }
     ensure
@@ -275,6 +275,18 @@ class X11ClipboardTest < Test::Unit::TestCase
   def connection_of(window)
     backend = window.respond_to?(:backend) ? window.backend : window
     backend.instance_variable_get(:@display)
+  end
+
+  # The server reads every connection on its own, so another one could ask before the server knows the new owner.
+  # An answer to the owner shows that it does.
+  def copy(window, text)
+    window.clipboard_text = text
+    connection_of(window).selection_owner(:clipboard)
+  end
+
+  def own_clipboard(connection)
+    connection.set_selection_owner(0x2000, :clipboard)
+    connection.selection_owner(:clipboard)
   end
 
   # The owner of the clipboard answers from its event loop.
