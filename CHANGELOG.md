@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Draw only the edges of triangles with `Pipeline#wireframe=`.
+
 ## 1.3.0 - 2026-12-25
 
 - Load photos as textures with `Texture.from_image`, which reads PNG, JPEG, BMP, and PPM files. `from_png` still works. JPEG files need tessel 0.5.0 or newer.
