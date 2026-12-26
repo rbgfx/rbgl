@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.4.1 - 2026-12-26
 
 - List the names that exist when a shader reads an unknown attribute, varying, or uniform.
 - Read opaque RGBA pixels in about half the time, as in `Framebuffer.from_rgba_bytes`.
