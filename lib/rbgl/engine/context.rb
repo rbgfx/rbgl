@@ -96,6 +96,7 @@ module RBGL
       end
 
       def draw_vertices(mode, indices, vertex_cache: nil)
+        @rasterizer.depth_bias = @pipeline.depth_bias
         each_primitive(mode, indices) do |primitive_indices|
           primitive = primitive_indices.map { |index| fetch_vertex(index, vertex_cache) }
           draw_primitive(mode, primitive)

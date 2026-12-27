@@ -478,6 +478,35 @@ class ContextTest < Test::Unit::TestCase
     assert_raise(ArgumentError) { @pipeline.wireframe = 1 }
   end
 
+  test "depth_bias draws the edges of a triangle in front of its surface" do
+    setup_triangle
+    @ctx.draw_arrays(:triangles, 0, 3)
+    @pipeline.wireframe = true
+    @pipeline.fragment { |_, _, output| output.color = Larb::Color.new(1, 1, 1, 0.5) }
+    edges = [0.01, -0.01].map do |bias|
+      @pipeline.depth_bias = bias
+      @ctx.draw_arrays(:triangles, 0, 3)
+      @ctx.framebuffer.to_rgba_bytes.unpack("L<*").count { |pixel| pixel >> 24 == 128 }
+    end
+
+    # The surface does not cover all points of its outline.
+    assert_operator edges[0], :<, 110
+    assert_operator edges[1], :>, 140
+  end
+
+  test "shades only the points of a line that are in front" do
+    @ctx.clear(depth: 0.4)
+    shaded = 0
+    @pipeline.fragment { |_, _, output| shaded += 1; output.color = Larb::Color.white }
+    setup_triangle
+    @ctx.draw_arrays(:lines, 0, 2)
+    assert_equal 0, shaded
+
+    @pipeline.depth_test = false
+    @ctx.draw_arrays(:lines, 0, 2)
+    assert_operator shaded, :>, 40
+  end
+
   test "point_size sets the footprint of drawn points" do
     @pipeline.point_size = 4
     @ctx.bind_pipeline(@pipeline)

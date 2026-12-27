@@ -8,11 +8,12 @@ require_relative "rasterizer/point_renderer"
 module RBGL
   module Engine
     class Rasterizer
-      attr_accessor :viewport
+      attr_accessor :viewport, :depth_bias
 
       def initialize(framebuffer)
         @framebuffer = framebuffer
         @viewport = { x: 0, y: 0, width: framebuffer.width, height: framebuffer.height }
+        @depth_bias = 0.0
         @attribute_interpolator = AttributeInterpolator.new
         @triangle_renderer = TriangleRenderer.new(
           framebuffer,
@@ -82,7 +83,7 @@ module RBGL
         Larb::Vec3.new(
           ((ndc.x + 1) * 0.5 * @viewport[:width]) + @viewport[:x],
           ((1 - ndc.y) * 0.5 * @viewport[:height]) + @viewport[:y],
-          (ndc.z + 1) * 0.5
+          ((ndc.z + 1) * 0.5) + @depth_bias
         )
       end
 

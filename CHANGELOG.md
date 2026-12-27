@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Draw in the terminal with `Window.new(backend: :terminal)`, for example over SSH. It needs the termvas gem.
+- Draw lines, edges, and decals in front of the surface that they lie on with `Pipeline#depth_bias=`.
+- Skip the fragment stage for points of a line that something hides, as triangles do.
 
 ## 1.4.1 - 2026-12-26
 

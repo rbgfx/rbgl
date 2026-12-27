@@ -7,7 +7,7 @@ module RBGL
       VALID_BLEND_MODES = %i[none alpha add].freeze
 
       attr_accessor :vertex_shader, :fragment_shader
-      attr_reader :depth_test, :depth_write, :cull_mode, :blend_mode, :point_size, :wireframe
+      attr_reader :depth_test, :depth_write, :cull_mode, :blend_mode, :point_size, :wireframe, :depth_bias
 
       def initialize
         @vertex_shader = nil
@@ -18,6 +18,7 @@ module RBGL
         self.blend_mode = :none
         self.point_size = 1
         self.wireframe = false
+        self.depth_bias = 0.0
       end
 
       def self.create(&block)
@@ -45,6 +46,14 @@ module RBGL
       # Draws only the edges of triangles.
       def wireframe=(value)
         @wireframe = validate_boolean!(:wireframe, value)
+      end
+
+      # Moves what is drawn toward the camera with a negative number, and away from it with a positive one.
+      # Depths go from 0 to 1.
+      def depth_bias=(value)
+        raise ArgumentError, "depth_bias must be a finite number" unless value.is_a?(Numeric) && value.real? && value.finite?
+
+        @depth_bias = value.to_f
       end
 
       def cull_mode=(value)

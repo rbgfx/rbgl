@@ -59,6 +59,7 @@ class PipelineTest < Test::Unit::TestCase
     assert_raise(ArgumentError) { pipeline.blend_mode = :alph }
     assert_raise(ArgumentError) { pipeline.depth_test = :yes }
     assert_raise(ArgumentError) { pipeline.depth_write = nil }
+    [nil, "1", Float::NAN, Float::INFINITY].each { |value| assert_raise(ArgumentError) { pipeline.depth_bias = value } }
   end
 
   test "point_size defaults to one pixel and must be a positive integer" do

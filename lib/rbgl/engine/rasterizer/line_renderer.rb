@@ -39,17 +39,19 @@ module RBGL
 
           loop do
             t = interpolation_factor(x0, y0, p0, line_dx, line_dy, line_length_squared)
-            corrected_w0 = (1.0 - t) * inverse_w0
-            corrected_w1 = t * inverse_w1
-            total = corrected_w0 + corrected_w1
-            unless total.zero?
-              corrected_w0 /= total
-              corrected_w1 /= total
-            end
             depth = (p0.z * (1.0 - t)) + (p1.z * t)
-            @interpolator.interpolate_line(interpolation_plan, corrected_w0, corrected_w1, result: attributes)
+            unless state[:depth_test] && depth >= @framebuffer.get_depth(x0, y0)
+              corrected_w0 = (1.0 - t) * inverse_w0
+              corrected_w1 = t * inverse_w1
+              total = corrected_w0 + corrected_w1
+              unless total.zero?
+                corrected_w0 /= total
+                corrected_w1 /= total
+              end
+              @interpolator.interpolate_line(interpolation_plan, corrected_w0, corrected_w1, result: attributes)
 
-            shade_fragment(x0, y0, depth, attributes, fragment_shader, uniforms, state, fragment_output)
+              shade_fragment(x0, y0, depth, attributes, fragment_shader, uniforms, state, fragment_output)
+            end
             break if x0 == x1 && y0 == y1
 
             e2 = 2 * err
