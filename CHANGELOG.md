@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0 - 2026-12-28
 
 - Print the help with `rbgl help` too, as the other commands of rbgfx do.
 - Draw in the terminal with `Window.new(backend: :terminal)`, for example over SSH. It needs the termvas gem.
