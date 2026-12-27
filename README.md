@@ -19,7 +19,7 @@ RBGL (Ruby Graphics Library) is a pure Ruby software renderer with Cocoa, Waylan
 
 - Ruby-defined vertex and fragment stages with typed vertex layouts.
 - Software rasterization for triangles, lines, and points, with depth and alpha blending.
-- Cocoa, Wayland, X11, and headless file backends.
+- Cocoa, Wayland, X11, and headless file backends, and one for terminals.
 
 ## Installation
 
@@ -478,6 +478,16 @@ end
 `delta_time` includes the time spent waiting. In a loop of your own, call `Window#wait_events(timeout)` between frames. It returns `true` when an event is ready for `step` or `poll_events_raw`, and `false` after `timeout` seconds, for example to update a clock. Without a timeout it waits for the next event. On Cocoa both need a metaco version newer than 0.3.0. With an older one, and on backends that cannot wait, they draw up to 60 frames per second.
 
 `Window#run` is intentionally one-shot: it closes its backend when the loop exits or raises. Create a new `Window` instead of calling `run` twice.
+
+## Terminal backend
+
+`backend: :terminal` draws in the terminal instead of a window, also over SSH, and reads the keyboard and the mouse there. It needs the [termvas](https://github.com/rbgfx/termvas) gem:
+
+```ruby
+window = RBGL::GUI::Window.new(width: 160, height: 90, backend: :terminal)
+```
+
+The other keywords go to `Termvas::Backend.new`, such as `protocol: :kitty`. Ctrl-C closes the window. The key of the space bar is `:" "` there, and `:space` elsewhere.
 
 ## File backend
 

@@ -50,6 +50,8 @@ module RBGL
           when :cocoa
             require_relative "cocoa/backend"
             Cocoa::Backend.new(width, height, title, env: env, **options)
+          when :terminal
+            build_terminal_backend(width, height, **options)
           when Backend
             unless options.empty?
               raise ArgumentError, "Backend instances do not accept construction options: #{options.keys.join(', ')}"
@@ -57,8 +59,17 @@ module RBGL
 
             backend
           else
-            raise BackendSelectionError, "Unknown backend: #{backend}"
+            raise BackendSelectionError, "Unknown backend: #{backend}; use auto, cocoa, x11, wayland, terminal, or file"
           end
+        end
+
+        def build_terminal_backend(width, height, **options)
+          require "termvas/rbgl"
+          Termvas::Backend.new(width, height, smooth: true, **options)
+        rescue LoadError => error
+          raise unless error.path == "termvas/rbgl"
+
+          raise BackendUnavailable, "The terminal backend needs the termvas gem; install it with: gem install termvas"
         end
 
         def raise_auto_backend_error(errors)

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Draw in the terminal with `Window.new(backend: :terminal)`, for example over SSH. It needs the termvas gem.
+
 ## 1.4.1 - 2026-12-26
 
 - List the names that exist when a shader reads an unknown attribute, varying, or uniform.

@@ -16,6 +16,33 @@ class BackendFactoryTest < Test::Unit::TestCase
     assert_kind_of RBGL::GUI::FileBackend, backend
   end
 
+  test "build creates a backend for the terminal" do
+    output = StringIO.new
+    backend = RBGL::GUI::BackendFactory.build(
+      :terminal,
+      width: 2,
+      height: 2,
+      title: "Test",
+      protocol: :blocks,
+      input: StringIO.new,
+      output: output
+    )
+    backend.set_pixels([200, 10, 20, 255].pack("C4") * 4, 2, 2)
+    backend.close
+
+    assert_equal [2, 2], [backend.width, backend.height]
+    assert_include output.string, "200;10;20"
+  end
+
+  test "build names the gem that the terminal backend needs" do
+    factory = RBGL::GUI::BackendFactory.singleton_class
+    factory.define_method(:require) { |path| raise LoadError.new("cannot load such file -- #{path}").tap { |error| error.define_singleton_method(:path) { path } } }
+    error = assert_raise(RBGL::GUI::BackendUnavailable) { RBGL::GUI::BackendFactory.build(:terminal, width: 1, height: 1, title: "Test") }
+    assert_include error.message, "gem install termvas"
+  ensure
+    factory.remove_method(:require)
+  end
+
   test "build returns backend instances as-is" do
     backend = RBGL::GUI::FileBackend.new(32, 32)
 

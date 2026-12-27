@@ -4,6 +4,7 @@ source "https://rubygems.org"
 
 gemspec
 
+gem "termvas"
 gem "tessel"
 gem "metaco" if RUBY_PLATFORM.include?("darwin")
 
