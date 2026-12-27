@@ -27,6 +27,7 @@ module RBGLCLI
       end
     end
 
+    argv = ["--help"] if argv.first == "help"
     parser.parse!(argv)
 
     command = argv.shift

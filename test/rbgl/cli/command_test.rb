@@ -5,6 +5,10 @@ require "open3"
 require "rbconfig"
 
 class RBGLCommandTest < Test::Unit::TestCase
+  test "prints the help" do
+    assert_equal rbgl("--help"), rbgl("help")
+  end
+
   test "prints the version" do
     output, status = rbgl("--version")
 
