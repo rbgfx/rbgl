@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Draw several views into one image with `Context#viewport`, for example for two players or a map in a corner.
+
 ## 1.5.0 - 2026-12-28
 
 - Print the help with `rbgl help` too, as the other commands of rbgfx do.

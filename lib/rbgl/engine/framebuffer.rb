@@ -91,6 +91,20 @@ module RBGL
         @depth_buffer.fill(depth)
       end
 
+      # Clears only the part of the area that is inside of the image.
+      def clear_area(x:, y:, width:, height:, color: Larb::Color.black, depth: Float::INFINITY)
+        validate_depth!(depth)
+        pixel = pack_color(color)
+        left = [x, 0].max
+        length = [x + width, @width].min - left
+        return unless length.positive?
+
+        ([y, 0].max...[y + height, @height].min).each do |row|
+          @pixels.fill(pixel, (row * @width) + left, length)
+          @depth_buffer.fill(depth, (row * @width) + left, length)
+        end
+      end
+
       def clear_color(color)
         @pixels.fill(pack_color(color))
       end

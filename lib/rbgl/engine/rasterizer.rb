@@ -24,12 +24,14 @@ module RBGL
         @line_renderer = LineRenderer.new(
           framebuffer,
           interpolator: @attribute_interpolator,
-          viewport_transform: method(:viewport_transform)
+          viewport_transform: method(:viewport_transform),
+          inside_viewport: method(:inside_viewport?)
         )
         @point_renderer = PointRenderer.new(
           framebuffer,
           viewport_transform: method(:viewport_transform),
-          point_pixel_offsets: method(:point_pixel_offsets)
+          point_pixel_offsets: method(:point_pixel_offsets),
+          inside_viewport: method(:inside_viewport?)
         )
       end
 
@@ -85,6 +87,13 @@ module RBGL
           ((1 - ndc.y) * 0.5 * @viewport[:height]) + @viewport[:y],
           ((ndc.z + 1) * 0.5) + @depth_bias
         )
+      end
+
+      # Triangles are cut at the border of the viewport. Lines and points have a width that can reach over it.
+      def inside_viewport?(x, y)
+        left = @viewport[:x]
+        top = @viewport[:y]
+        x >= left && y >= top && x < left + @viewport[:width] && y < top + @viewport[:height]
       end
 
       def edge_function(a, b, c)

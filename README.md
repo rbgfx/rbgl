@@ -165,6 +165,21 @@ end
 
 Shaders run in Ruby for every pixel. Start programs with `ruby --yjit` to render about twice as fast.
 
+## Several views in one image
+
+`Context#viewport(x, y, width, height)` draws into a part of the image, for example for two players or a map in a corner. The numbers are pixels from the top left corner. Inside of the block, `clear` and `aspect_ratio` belong to that part too:
+
+```ruby
+views = [Vec3[0, 2, 6], Vec3[0, 6, 0.1]]
+views.each_with_index do |eye, index|
+  context.viewport(index * 100, 0, 100, 200) do
+    context.clear(color: Color.from_hex(index.zero? ? "#101827" : "#1f2937"))
+    context.set_uniform(:camera, Mat4.perspective(Math::PI / 4, context.aspect_ratio, 0.1, 100) * Mat4.look_at(eye, Vec3.zero, Vec3.up))
+    context.draw_elements(:triangles, indices.size)
+  end
+end
+```
+
 ## Smooth edges
 
 Triangles have jagged edges, and fine textures flicker in the distance. To smooth both, render the image larger and shrink it with `Framebuffer#downsample`. This example renders 400x400 pixels and saves an image of 200x200:

@@ -4,10 +4,11 @@ module RBGL
   module Engine
     class Rasterizer
       class PointRenderer
-        def initialize(framebuffer, viewport_transform:, point_pixel_offsets:)
+        def initialize(framebuffer, viewport_transform:, point_pixel_offsets:, inside_viewport:)
           @framebuffer = framebuffer
           @viewport_transform = viewport_transform
           @point_pixel_offsets = point_pixel_offsets
+          @inside_viewport = inside_viewport
         end
 
         def rasterize(vertex, fragment_shader, uniforms, state)
@@ -21,6 +22,8 @@ module RBGL
 
           y_offsets.each do |dy|
             x_offsets.each do |dx|
+              next unless @inside_viewport.call(x + dx, y + dy)
+
               @framebuffer.write_pixel(
                 x + dx, y + dy, frag_output[:color], depth,
                 depth_test: state[:depth_test],

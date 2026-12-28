@@ -13,6 +13,7 @@ module RBGL
         @uniforms = Uniforms.new
         @vertex_buffer = nil
         @index_buffer = nil
+        @viewport = nil
       end
 
       # The default output would hold every pixel.
@@ -38,7 +39,25 @@ module RBGL
         hash.each { |k, v| @uniforms[k] = v }
       end
 
+      # Inside of the block, `clear`, `aspect_ratio`, and everything drawn apply to this part of the image, in pixels
+      # from its top left corner.
+      def viewport(x, y, width, height)
+        unless [x, y, width, height].all?(Integer) && width.positive? && height.positive?
+          raise ArgumentError, "A viewport needs four Integers: x, y, and a positive width and height"
+        end
+
+        previous = @viewport
+        whole = @rasterizer.viewport
+        @viewport = @rasterizer.viewport = { x: x, y: y, width: width, height: height }.freeze
+        yield
+      ensure
+        @viewport = previous
+        @rasterizer.viewport = whole if whole
+      end
+
       def clear(color: Larb::Color.black, depth: Float::INFINITY)
+        return @framebuffer.clear_area(**@viewport, color: color, depth: depth) if @viewport
+
         @framebuffer.clear(color: color, depth: depth)
       end
 
@@ -73,7 +92,7 @@ module RBGL
       end
 
       def aspect_ratio
-        width.to_f / height
+        @viewport ? @viewport[:width].to_f / @viewport[:height] : width.to_f / height
       end
 
       private

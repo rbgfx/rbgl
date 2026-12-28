@@ -37,6 +37,55 @@ class ContextTest < Test::Unit::TestCase
     assert_kind_of RBGL::Engine::Rasterizer, @ctx.rasterizer
   end
 
+  test "a viewport holds the picture of a context of its size" do
+    random = Random.new(1)
+    vertices = Array.new(24) { { position: Larb::Vec4.new(random.rand(-2.0..2.0), random.rand(-2.0..2.0), random.rand(-1.0..1.0), random.rand(0.5..1.5)), color: Array.new(4) { random.rand } } }
+    layout = RBGL::Engine::VertexLayout.new do
+      attribute :position, 4
+      attribute :color, 4
+    end
+    buffer = RBGL::Engine::VertexBuffer.from_array(layout, vertices)
+    @pipeline.cull_mode = :none
+    @pipeline.point_size = 9
+    draw = lambda do |context|
+      context.clear(color: Larb::Color.new(0, 0, 1, 1))
+      context.bind_pipeline(@pipeline)
+      context.bind_vertex_buffer(buffer)
+      %i[triangles lines points].each { |mode| context.draw_arrays(mode, 0, 24) }
+      context.aspect_ratio
+    end
+    small = RBGL::Engine::Context.new(width: 30, height: 40)
+    draw.call(small)
+    outside = @ctx.framebuffer.get_pixel(0, 0)
+
+    [[20, 10], [-12, 85]].each do |left, top|
+      @ctx.clear
+      assert_equal 0.75, @ctx.viewport(left, top, 30, 40) { draw.call(@ctx) }
+      100.times do |y|
+        100.times do |x|
+          inside = x.between?(left, left + 29) && y.between?(top, top + 39)
+          expected = inside ? small.framebuffer.get_pixel(x - left, y - top) : outside
+          assert_equal expected, @ctx.framebuffer.get_pixel(x, y) if expected != @ctx.framebuffer.get_pixel(x, y)
+          assert_equal Float::INFINITY, @ctx.framebuffer.get_depth(x, y) if !inside && @ctx.framebuffer.get_depth(x, y).finite?
+        end
+      end
+    end
+  end
+
+  test "a viewport ends with its block" do
+    assert_raise(RuntimeError) { @ctx.viewport(0, 0, 20, 10) { raise "stop" } }
+    assert_equal 1.0, @ctx.aspect_ratio
+    @ctx.viewport(0, 0, 50, 100) do
+      @ctx.viewport(0, 0, 20, 10) { assert_equal 2.0, @ctx.aspect_ratio }
+      assert_equal 0.5, @ctx.aspect_ratio
+    end
+    assert_equal({ x: 0, y: 0, width: 100, height: 100 }, @ctx.rasterizer.viewport)
+    [[0, 0, 0, 1], [0, 0, 1, -1], [0.5, 0, 1, 1]].each do |area|
+      assert_raise(ArgumentError) { @ctx.viewport(*area) { flunk } }
+    end
+    assert_equal 1.0, @ctx.aspect_ratio
+  end
+
   test "drawing names a missing pipeline stage" do
     @ctx.bind_vertex_buffer(@vb)
     { vertex: "fragment", fragment: "vertex" }.each do |given, missing|

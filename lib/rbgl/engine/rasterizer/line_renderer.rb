@@ -4,10 +4,11 @@ module RBGL
   module Engine
     class Rasterizer
       class LineRenderer
-        def initialize(framebuffer, interpolator:, viewport_transform:)
+        def initialize(framebuffer, interpolator:, viewport_transform:, inside_viewport:)
           @framebuffer = framebuffer
           @interpolator = interpolator
           @viewport_transform = viewport_transform
+          @inside_viewport = inside_viewport
         end
 
         def rasterize(v0, v1, fragment_shader, uniforms, state)
@@ -40,7 +41,8 @@ module RBGL
           loop do
             t = interpolation_factor(x0, y0, p0, line_dx, line_dy, line_length_squared)
             depth = (p0.z * (1.0 - t)) + (p1.z * t)
-            unless state[:depth_test] && depth >= @framebuffer.get_depth(x0, y0)
+            hidden = state[:depth_test] && depth >= @framebuffer.get_depth(x0, y0)
+            if !hidden && @inside_viewport.call(x0, y0)
               corrected_w0 = (1.0 - t) * inverse_w0
               corrected_w1 = t * inverse_w1
               total = corrected_w0 + corrected_w1
