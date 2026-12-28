@@ -249,14 +249,6 @@ module RBGL
         @clipper.clip_line(v0, v1)
       end
 
-      def clip_triangle?(v0, v1, v2)
-        clip_triangle(v0, v1, v2).empty?
-      end
-
-      def point_visible?(vertex)
-        @clipper.visible_point?(vertex)
-      end
-
       def rasterizer_state
         {
           cull_mode: @pipeline.cull_mode,

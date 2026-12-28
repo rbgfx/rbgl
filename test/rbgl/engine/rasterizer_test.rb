@@ -253,34 +253,30 @@ class RasterizerTest < Test::Unit::TestCase
     assert_equal({ size: 3, depth_test: false, depth_write: true, blend_mode: :alpha }, calls[0][3])
   end
 
-  test "interpolate_value handles supported attribute types" do
-    vec2 = @interpolator.interpolate_values(
-      [Larb::Vec2.new(0.0, 1.0), Larb::Vec2.new(2.0, 3.0), Larb::Vec2.new(4.0, 5.0)],
-      [0.25, 0.25, 0.5]
-    )
-    vec3 = @interpolator.interpolate_values(
-      [Larb::Vec3.new(0.0, 1.0, 2.0), Larb::Vec3.new(2.0, 3.0, 4.0), Larb::Vec3.new(4.0, 5.0, 6.0)],
-      [0.25, 0.25, 0.5]
-    )
-    vec4 = @interpolator.interpolate_values(
-      [Larb::Vec4.new(0.0, 1.0, 2.0, 3.0), Larb::Vec4.new(2.0, 3.0, 4.0, 5.0),
-       Larb::Vec4.new(4.0, 5.0, 6.0, 7.0)],
-      [0.25, 0.25, 0.5]
-    )
-    numeric = @interpolator.interpolate_values([1.0, 3.0, 5.0], [0.25, 0.25, 0.5])
-    numeric_array = @interpolator.interpolate_values([[0.0, 2.0], [2.0, 4.0], [4.0, 6.0]], [0.25, 0.25, 0.5])
-    passthrough = Object.new
-    same_object = @interpolator.interpolate_values([passthrough, Object.new, Object.new], [0.25, 0.25, 0.5])
+  test "triangles interpolate every type of attribute" do
+    vertices = Array.new(3) do |index|
+      first = 2.0 * index
+      RBGL::Engine::ShaderIO.new.tap do |vertex|
+        vertex[:vec2] = Larb::Vec2.new(first, first + 1)
+        vertex[:vec3] = Larb::Vec3.new(first, first + 1, first + 2)
+        vertex[:vec4] = Larb::Vec4.new(first, first + 1, first + 2, first + 3)
+        vertex[:color] = Larb::Color.new(first, first + 1, first + 2, first + 3)
+        vertex[:numeric] = first
+        vertex[:list] = [first, first + 1]
+        vertex[:other] = Object.new
+      end
+    end
+    result = RBGL::Engine::ShaderIO.new
 
-    assert_kind_of Larb::Vec2, vec2
-    assert_in_delta 2.5, vec2.x, 0.001
-    assert_kind_of Larb::Vec3, vec3
-    assert_in_delta 4.5, vec3.z, 0.001
-    assert_kind_of Larb::Vec4, vec4
-    assert_in_delta 5.5, vec4.w, 0.001
-    assert_in_delta 3.5, numeric, 0.001
-    assert_equal [2.5, 4.5], numeric_array
-    assert_same passthrough, same_object
+    @interpolator.interpolate_triangle(@interpolator.prepare_triangle(*vertices), 0.25, 0.25, 0.5, result: result)
+
+    assert_equal Larb::Vec2.new(2.5, 3.5), result[:vec2]
+    assert_equal Larb::Vec3.new(2.5, 3.5, 4.5), result[:vec3]
+    assert_equal Larb::Vec4.new(2.5, 3.5, 4.5, 5.5), result[:vec4]
+    assert_equal [2.5, 3.5, 4.5, 5.5], result[:color].to_a
+    assert_equal 2.5, result[:numeric]
+    assert_equal [2.5, 3.5], result[:list]
+    assert_same vertices.first[:other], result[:other]
   end
 
   test "optimized interpolation handles numeric arrays and passes through other arrays" do
@@ -300,7 +296,7 @@ class RasterizerTest < Test::Unit::TestCase
     assert_equal [0.25, 1.25], result[:samples]
   end
 
-  test "interpolate_line_attributes handles numeric and passthrough values" do
+  test "lines handle numeric and passthrough values" do
     v0 = RBGL::Engine::ShaderIO.new
     v0[:position] = Larb::Vec4.new(-0.5, 0.0, 0.0, 1.0)
     v0[:weight] = 1.0
@@ -317,7 +313,7 @@ class RasterizerTest < Test::Unit::TestCase
     assert_equal :start, result[:tag]
   end
 
-  test "interpolate_line_attributes handles vector and color values" do
+  test "lines handle vector and color values" do
     v0 = RBGL::Engine::ShaderIO.new
     v0[:position] = Larb::Vec4.new(-0.5, 0.0, 0.0, 1.0)
     v0[:uv] = Larb::Vec2.new(0.0, 1.0)
@@ -337,21 +333,7 @@ class RasterizerTest < Test::Unit::TestCase
     assert_in_delta 0.875, result[:color].a, 0.001
   end
 
-  test "perspective_correct_weights adjusts weights by clip w" do
-    positions = [
-      Larb::Vec4.new(0.0, 0.0, 0.0, 1.0),
-      Larb::Vec4.new(0.0, 0.0, 0.0, 2.0),
-      Larb::Vec4.new(0.0, 0.0, 0.0, 4.0)
-    ]
-
-    weights = @interpolator.perspective_correct_weights(positions, [0.25, 0.25, 0.5])
-
-    assert_in_delta 0.5, weights[0], 0.001
-    assert_in_delta 0.25, weights[1], 0.001
-    assert_in_delta 0.25, weights[2], 0.001
-  end
-
-  test "interpolate_line_attributes uses perspective corrected weights" do
+  test "lines use perspective corrected weights" do
     v0 = RBGL::Engine::ShaderIO.new
     v0[:position] = Larb::Vec4.new(-0.5, 0.0, 0.0, 1.0)
     v0[:weight] = 0.0
@@ -378,9 +360,12 @@ class RasterizerTest < Test::Unit::TestCase
     @fb.color_buffer.count { |color| color.r.positive? || color.g.positive? || color.b.positive? }
   end
 
+  # Draws the line and returns the attributes of the pixel at this part of its length.
   def interpolate_line(v0, v1, t)
-    positions = [v0[:position], v1[:position]]
-    weights = @interpolator.perspective_correct_weights(positions, [1.0 - t, t])
-    @interpolator.interpolate([v0, v1], weights)
+    @rasterizer.viewport = { x: 0, y: 0, width: 80, height: 80 }
+    pixels = []
+    shader = RBGL::Engine::FragmentShader.new { |input, _uniforms, _output| pixels << input.to_h }
+    @rasterizer.rasterize_line(v0, v1, shader, @uniforms)
+    pixels[(pixels.size - 1) * t]
   end
 end

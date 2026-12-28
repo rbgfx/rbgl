@@ -4,10 +4,6 @@ module RBGL
   module Engine
     class Rasterizer
       class AttributeInterpolator
-        def interpolate(vertices, weights)
-          interpolate_prepared(prepare(vertices), weights, result: ShaderIO.new)
-        end
-
         def prepare(vertices)
           interpolated_keys(vertices).filter_map do |key|
             values = vertices.map { |vertex| vertex[key] }
@@ -27,14 +23,6 @@ module RBGL
             else [key, :constant, a]
             end
           end
-        end
-
-        def interpolate_prepared(plan, weights, result:)
-          result.clear
-          plan.each do |entry|
-            result[entry[0]] = interpolate_values(entry.drop(1), weights)
-          end
-          result
         end
 
         def interpolate_triangle(plan, w0, w1, w2, result:)
@@ -71,41 +59,6 @@ module RBGL
             result[key] = interpolate_two(a, b, w0, w1)
           end
           result
-        end
-
-        def interpolate_values(values, weights)
-          first = values.first
-
-          case first
-          when Larb::Vec2
-            vector2(values, weights)
-          when Larb::Vec3
-            vector3(values, weights)
-          when Larb::Vec4
-            vector4(values, weights)
-          when Larb::Color
-            color(values, weights)
-          when Array
-            numeric_arrays?(*values) ? array(values, weights) : first
-          when Numeric
-            scalar(values, weights)
-          else
-            first
-          end
-        end
-
-        def interpolate_depth(depths, weights)
-          scalar(depths, weights)
-        end
-
-        def perspective_correct_weights(positions, weights)
-          corrected = positions.zip(weights).map do |position, weight|
-            weight * inverse_clip_w(position)
-          end
-          total = corrected.sum
-          return weights if total.zero?
-
-          corrected.map { |weight| weight / total }
         end
 
         def inverse_clip_w(position)
@@ -159,40 +112,6 @@ module RBGL
           size = values.first.size
           values.all? { |value| value.is_a?(Array) && value.size == size && value.all?(Numeric) }
         end
-
-        def vector2(values, weights)
-          Larb::Vec2.new(
-            scalar(values.map(&:x), weights),
-            scalar(values.map(&:y), weights)
-          )
-        end
-
-        def vector3(values, weights)
-          Larb::Vec3.new(
-            scalar(values.map(&:x), weights),
-            scalar(values.map(&:y), weights),
-            scalar(values.map(&:z), weights)
-          )
-        end
-
-        def vector4(values, weights)
-          Larb::Vec4.new(
-            scalar(values.map(&:x), weights),
-            scalar(values.map(&:y), weights),
-            scalar(values.map(&:z), weights),
-            scalar(values.map(&:w), weights)
-          )
-        end
-
-        def color(values, weights)
-          Larb::Color.new(
-            scalar(values.map(&:r), weights),
-            scalar(values.map(&:g), weights),
-            scalar(values.map(&:b), weights),
-            scalar(values.map(&:a), weights)
-          )
-        end
-
       end
     end
   end

@@ -295,7 +295,7 @@ class ContextTest < Test::Unit::TestCase
     assert_equal 3, vertex_calls
   end
 
-  test "clip_triangle? perspective divides Vec4 positions" do
+  test "clip_triangle perspective divides Vec4 positions" do
     v0 = RBGL::Engine::ShaderIO.new
     v1 = RBGL::Engine::ShaderIO.new
     v2 = RBGL::Engine::ShaderIO.new
@@ -304,7 +304,7 @@ class ContextTest < Test::Unit::TestCase
     v1[:position] = Larb::Vec4.new(6.0, 0.0, 0.0, 2.0)
     v2[:position] = Larb::Vec4.new(8.0, 0.0, 0.0, 2.0)
 
-    assert_true @ctx.send(:clip_triangle?, v0, v1, v2)
+    assert_empty @ctx.send(:clip_triangle, v0, v1, v2)
   end
 
   test "clip_triangle keeps partially visible triangles and returns clipped vertices" do
@@ -315,7 +315,6 @@ class ContextTest < Test::Unit::TestCase
     clipped = @ctx.send(:clip_triangle, v0, v1, v2)
 
     assert_equal 2, clipped.size
-    assert_false @ctx.send(:clip_triangle?, v0, v1, v2)
     assert(clipped.all? { |triangle| triangle.size == 3 })
     assert(clipped.all? { |triangle|
       triangle.all? do |vertex|
@@ -356,12 +355,13 @@ class ContextTest < Test::Unit::TestCase
     end)
   end
 
-  test "point_visible? rejects points outside the frustum" do
+  test "visible_point? rejects points outside the frustum" do
     inside = shader_vertex(Larb::Vec4.new(0.0, 0.0, 0.0, 1.0))
     outside = shader_vertex(Larb::Vec4.new(2.0, 0.0, 0.0, 1.0))
 
-    assert_true @ctx.send(:point_visible?, inside)
-    assert_false @ctx.send(:point_visible?, outside)
+    clipper = RBGL::Engine::ClipSpaceClipper.new
+    assert_true clipper.visible_point?(inside)
+    assert_false clipper.visible_point?(outside)
   end
 
   test "draw_arrays clips triangles crossing the view frustum" do
