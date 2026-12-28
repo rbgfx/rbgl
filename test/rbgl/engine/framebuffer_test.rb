@@ -361,6 +361,7 @@ class FramebufferTest < Test::Unit::TestCase
   end
 
   test "write saves JPEG files with tessel 0.5.0 or newer" do
+    require "tessel"
     Dir.mktmpdir do |directory|
       %w[a.jpg a.JPEG].each do |name|
         path = File.join(directory, name)
