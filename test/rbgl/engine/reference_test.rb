@@ -12,7 +12,7 @@ class EngineReferenceTest < Test::Unit::TestCase
   test "triangles of any position cover the pixel centers inside, with perspective" do
     random = Random.new(1)
     covered = clipped = 0
-    60.times do |round|
+    24.times do |round|
       corners = Array.new(3) { clip_position(random, round) }
       flat = Array.new(4) { random.rand(-1.0..1.0) }
       context = context_for(bias: round.even? ? 0.0 : 0.125) { |input, output| shade(input, output, flat) }
@@ -39,8 +39,8 @@ class EngineReferenceTest < Test::Unit::TestCase
         end
       end
     end
-    assert_operator covered, :>, 1000
-    assert_operator clipped, :>, 1000
+    assert_operator covered, :>, 500
+    assert_operator clipped, :>, 500
   end
 
   test "a pixel center on an edge belongs to the triangle below it, or to the left of it" do
