@@ -50,6 +50,52 @@ class RBGL::CLI::DoctorTest < Test::Unit::TestCase
     assert_true output.string.include?("RLSL:")
   end
 
+  test "lists every component with its values" do
+    doctor, output = build_doctor(json: false, env: {}, platform: "linux", checks: mock_checks(wayland: ->(*) { { display: "wayland-0", on: true, off: false } }))
+    doctor.run
+
+    assert_equal <<~TEXT, output.string
+      RBGL version: #{RBGL::VERSION}
+      Ruby version: #{RUBY_VERSION}
+      RUBY_PLATFORM: linux
+
+      File backend:
+        available: yes
+        path: "/tmp/mock-output"
+
+      Wayland:
+        display: "wayland-0"
+        on: yes
+        off: no
+
+      X11:
+        display: nil
+        display_available: no
+        require_ok: yes
+
+      Cocoa:
+        platform: "linux"
+        supported: no
+        require_ok: no
+
+      RLSL:
+        require_ok: yes
+        version: "0.1.1"
+
+    TEXT
+  end
+
+  test "the checks try each component" do
+    doctor, output = build_doctor(json: true, env: { "DISPLAY" => ":7" }, platform: "linux")
+    doctor.run
+    report = JSON.parse(output.string)
+
+    assert_equal [true, false], [report["file_backend"]["available"], File.exist?(report["file_backend"]["output_dir"])]
+    assert_equal({ "display_env" => ":7", "display_available" => true, "require_ok" => true, "require_error" => nil }, report["x11"])
+    assert_equal({ "display_env" => nil, "display_available" => false, "require_ok" => true, "require_error" => nil }, report["wayland"])
+    assert_equal({ "require_ok" => true, "version" => Gem.loaded_specs["rlsl"].version.to_s }, report["rlsl"])
+  end
+
   test "outputs valid JSON report" do
     doctor, output = build_doctor(
       json: true,

@@ -802,6 +802,14 @@ class X11ConnectionTest < Test::Unit::TestCase
     assert_equal 200, RBGL::GUI::X11::KeyMapper.key(0, fallback: 200)
   end
 
+  test "keysyms of letters, digits and the space have the names of the keys" do
+    names = [0x20, *0x30..0x39, *0x41..0x5A, *0x61..0x7A].map { |keysym| RBGL::GUI::X11::KeyMapper.key(keysym, fallback: nil) }
+    around = [0x1F, 0x21, 0x3A, 0x40, 0x7B].map { |keysym| RBGL::GUI::X11::KeyMapper.key(keysym, fallback: nil) }
+
+    assert_equal %i[space zero one two three four five six seven eight nine] + [*:a..:z] * 2, names
+    assert_equal [nil] * 5, around
+  end
+
   test "keys that every keyboard has are named alike on X11, Wayland, and Cocoa" do
     require "rbgl/gui/cocoa/key_mapper"
     require "rbgl/gui/wayland/input_mapper"
@@ -893,6 +901,52 @@ class X11ConnectionTest < Test::Unit::TestCase
     )
 
     assert_equal [255, 128, 0], encoder.encode_rgba("\xFF\x80\x00\xFF", 1, 1).bytes
+  end
+
+  test "pixel encoder writes each row of a picture for every kind of screen" do
+    colors = [[255, 0, 0, 255], [8, 252, 16, 255], [0, 128, 255, 255], [90, 60, 30, 255], [255, 255, 255, 255], [1, 2, 3, 255]]
+    rgba = colors.flatten.pack("C*")
+    framebuffer = RBGL::Engine::Framebuffer.from_rgba_bytes(3, 2, rgba)
+    full = ->(r, g, b) { (r << 16) | (g << 8) | b }
+    high = ->(r, g, b) { ((r * 31 / 255.0).round << 11) | ((g * 63 / 255.0).round << 5) | (b * 31 / 255.0).round }
+    [
+      [32, 32, [0xFF0000, 0xFF00, 0xFF], full, ->(pixel) { [pixel | 0xFF000000].pack("V") }, 0],
+      [32, 64, [0xFF0000, 0xFF00, 0xFF], full, ->(pixel) { [pixel | 0xFF000000].pack("V") }, 4],
+      [32, 32, [0xFF, 0xFF00, 0xFF0000], ->(r, g, b) { full.call(b, g, r) }, ->(pixel) { [pixel].pack("V") }, 0],
+      [24, 32, [0xFF0000, 0xFF00, 0xFF], full, ->(pixel) { [pixel].pack("V")[0, 3] }, 3],
+      [16, 32, [0xF800, 0x7E0, 0x1F], high, ->(pixel) { [pixel].pack("v") }, 2]
+    ].each do |bits, pad, (red, green, blue), pack, bytes, padding|
+      encoder = RBGL::GUI::X11::PixelEncoder.new(bits_per_pixel: bits, scanline_pad: pad, visual_class: 4, red_mask: red, green_mask: green, blue_mask: blue)
+      expected = colors.each_slice(3).map { |row| row.map { |r, g, b, _| bytes.call(pack.call(r, g, b)) }.join + ("\0" * padding) }.join.b
+
+      assert_equal [expected] * 2, [encoder.encode(framebuffer), encoder.encode_rgba(rgba, 3, 2)], "#{bits} bits, rows in units of #{pad}"
+    end
+  end
+
+  test "pixel encoder names what it does not support" do
+    usual = { bits_per_pixel: 32, scanline_pad: 32, visual_class: 4, red_mask: 0xFF0000, green_mask: 0xFF00, blue_mask: 0xFF }
+    { { visual_class: 3 } => /TrueColor/, { bits_per_pixel: 8 } => /pixel width: 8/, { image_byte_order: :middle } => /byte order: middle/, { green_mask: 0 } => /empty color mask/ }.each do |change, message|
+      assert_raise_message(message) { RBGL::GUI::X11::PixelEncoder.new(**usual, **change) }
+    end
+  end
+
+  test "setup parser rejects a response that ends early" do
+    data = build_setup_data
+    parser = RBGL::GUI::X11::SetupParser.new
+
+    assert_equal 1, parser.parse(data).screens.length
+    data.bytesize.times { |length| assert_raise_message("Truncated X11 setup response") { parser.parse(data[0, length]) } }
+  end
+
+  test "Xauthority offers a cookie only to the host and display it belongs to" do
+    authority = RBGL::GUI::X11::XAuthority
+    find = ->(family, address, display, host) { authority.new(xauthority_entry(family, address, display, "cookie")).cookie_for(host: host, display_number: 0) }
+    here = Socket.gethostname
+
+    assert_equal ["cookie"] * 5, [find.call(authority::FAMILY_LOCAL, here.upcase, "0", nil), find.call(authority::FAMILY_LOCAL, "", "0", nil), find.call(authority::FAMILY_WILD, "", "", "127.0.0.1"),
+                                  find.call(authority::FAMILY_WILD, "", "0", nil), find.call(authority::FAMILY_INTERNET, [127, 0, 0, 1].pack("C4"), "0", "127.0.0.1")]
+    assert_equal [nil] * 5, [find.call(authority::FAMILY_LOCAL, "x-#{here}", "0", nil), find.call(authority::FAMILY_LOCAL, here, "1", nil), find.call(authority::FAMILY_LOCAL, here, "0", "127.0.0.1"),
+                             find.call(authority::FAMILY_INTERNET, [127, 0, 0, 2].pack("C4"), "0", "127.0.0.1"), find.call(5, "", "0", "127.0.0.1")]
   end
 
   private

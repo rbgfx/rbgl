@@ -119,6 +119,16 @@ class FileBackendTest < Test::Unit::TestCase
     assert_equal "BM", content[0, 2]
   end
 
+  test "BMP files hold padded rows from the bottom to the top" do
+    framebuffer = RBGL::Engine::Framebuffer.new(3, 2)
+    [[0, 0, 1, 0.2, 0.4], [2, 0, 0, 1, 0], [1, 1, 0.6, 0, 1]].each { |x, y, *color| framebuffer.set_pixel(x, y, Larb::Color.new(*color, 1)) }
+    RBGL::GUI::FileBackend.new(3, 2, "Test", format: :bmp, output_dir: @tmpdir).present(framebuffer)
+    header = ["BM", 78, 0, 54, 40, 3, 2, 1, 24, 0, 24, 2835, 2835, 0, 0].pack("a2V6v2V6")
+
+    assert_equal header.bytes + [0, 0, 0, 255, 0, 153, 0, 0, 0, 0, 0, 0] + [102, 51, 255, 0, 0, 0, 0, 255, 0, 0, 0, 0],
+                 File.binread(File.join(@tmpdir, "frame_00000.bmp")).bytes
+  end
+
   test "set_max_frames limits frames" do
     @backend.set_max_frames(2)
     @backend.present(@fb)
