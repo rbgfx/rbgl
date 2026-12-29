@@ -20,6 +20,43 @@ class CocoaBackendTest < Test::Unit::TestCase
     assert_true backend.should_close?
   end
 
+  test "a closed window ignores everything" do
+    closed = 0
+    metaco = Module.new
+    metaco.define_singleton_method(:window_destroy) { |_handle| closed += 1 }
+    with_metaco(metaco) do |backend|
+      2.times { backend.close }
+
+      assert_equal [1, nil, true], [closed, backend.native_handle, backend.should_close?]
+      assert_equal [[], true, false, false], [backend.poll_events, backend.wait_events(1), backend.fullscreen?, backend.metal_available?]
+      assert_nil backend.set_pixels("\0" * 4, 1, 1)
+      assert_nothing_raised do
+        backend.fullscreen = true
+        backend.cursor_visible = false
+        backend.mouse_captured = true
+      end
+    end
+  end
+
+  test "events without modifiers have an empty list" do
+    backend = RBGL::GUI::Cocoa::Backend.allocate
+    backend.instance_variable_set(:@height, 100)
+    %i[key_press key_release mouse_press mouse_release mouse_move scroll].each do |type|
+      raw = { type: type, key: 0, x: 0, y: 0, button: 0, dx: 0, dy: 0 }
+
+      assert_equal [], backend.send(:convert_event, raw).modifiers, type
+      assert_equal [:shift], backend.send(:convert_event, { **raw, modifiers: [:shift] }).modifiers, type
+    end
+  end
+
+  test "key mapper reads names and characters" do
+    mapper = RBGL::GUI::Cocoa::KeyMapper
+    { [:left] => :left, ["Q"] => :q, ["x", "Y"] => :y, ["x", ""] => :x, ["\e"] => :escape, ["Escape"] => :escape, ["x", "\e"] => :escape,
+      ["F5"] => "F5", [""] => "" }.each do |arguments, key|
+      assert_equal key, mapper.key(*arguments), arguments.inspect
+    end
+  end
+
   test "convert_event maps resize events" do
     backend = RBGL::GUI::Cocoa::Backend.allocate
 

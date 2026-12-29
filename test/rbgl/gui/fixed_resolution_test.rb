@@ -98,6 +98,26 @@ class FixedResolutionTest < Test::Unit::TestCase
     assert_equal [[-5.0, 10.0], [2.0, -4.0]], [window.mouse_position, window.mouse_delta]
   end
 
+  test "mouse events leave out the bars above and below a wide picture" do
+    backend = FakeBackend.new(100, 100)
+    window = RBGL::GUI::Window.new(width: 100, height: 100, resolution: [40, 10], backend: backend)
+    corners = [[0, 37], [100, 62], [50, 0]].map { |x, y| Event.new(:mouse_move, x: x, y: y, dx: 5.0, dy: 10.0) }
+    incomplete = [Event.new(:key_press, x: 1), Event.new(:mouse_move, x: 50, y: 37, dx: 5.0)]
+    backend.events = [*corners, *incomplete]
+
+    top = 37
+    expected = [[0.0, 0.0], [40.0, 10.0], [20.0, -top * 0.4]]
+    events = window.poll_events_raw
+    events.first(3).zip(expected) do |event, (x, y)|
+      assert_in_delta x, event[:x]
+      assert_in_delta y, event[:y], 0.5
+      assert_in_delta 2.0, event[:dx]
+      assert_in_delta 4.0, event[:dy], 0.1
+    end
+    assert_equal({ type: :key_press, x: 1 }, events[3])
+    assert_equal [20.0, 5.0], events[4].values_at(:x, :dx)
+  end
+
   test "X11 uploads the scaled picture for 32-bit and 16-bit screens" do
     uploads = [[32, 0xFF0000, 0xFF00, 0xFF], [16, 0xF800, 0x07E0, 0x001F]].map do |bits, red, green, blue|
       upload = nil

@@ -53,14 +53,54 @@ class BordersTest < Test::Unit::TestCase
     assert_raise_message(/3x4 by 2/) { Framebuffer.new(3, 4).downsample(2) }
   end
 
+  test "downsample keeps nearly transparent pixels and clears transparent ones" do
+    { 0x01000000 => [0, 0, 0, 1], 0x00FFFFFF => [0, 0, 0, 0] }.each do |pixel, bytes|
+      framebuffer = Framebuffer.from_bgra_bytes(2, 2, [pixel].pack("V") * 4)
+
+      assert_equal bytes, framebuffer.downsample(2).to_rgba_bytes.bytes
+    end
+  end
+
+  test "drawing nothing is allowed" do
+    context = Context.new(width: 4, height: 4)
+    context.bind_pipeline(red_pipeline)
+    context.bind_vertex_buffer(VertexBuffer.from_array(VertexLayout.new { attribute :position, 3 }, [{ position: [0, 0, 0] }]))
+
+    assert_nothing_raised { context.draw_arrays(:points, 0, 0) }
+    assert_nothing_raised { context.draw_arrays(:points, 1, 0) }
+    [[-1, 1], [0, -1], [0, 1.0], [0.0, 1]].each do |offset, count|
+      assert_raise_message(/non-negative Integers/) { context.draw_arrays(:points, offset, count) }
+    end
+  end
+
+  test "culling hides the edges of a triangle without an area" do
+    { none: true, back: false, front: false }.each do |cull_mode, visible|
+      context = Context.new(width: 5, height: 5)
+      context.clear(color: Larb::Color.black)
+      pipeline = red_pipeline
+      pipeline.cull_mode = cull_mode
+      pipeline.wireframe = true
+      context.bind_pipeline(pipeline)
+      corners = [[-1, 0, 0], [0, 0, 0], [0.9, 0, 0]].map { |position| { position: position } }
+      context.bind_vertex_buffer(VertexBuffer.from_array(VertexLayout.new { attribute :position, 3 }, corners))
+      context.draw_arrays(:triangles, 0, 3)
+
+      assert_equal visible, context.framebuffer.get_pixel(2, 2).r == 1.0, cull_mode
+    end
+  end
+
+  def red_pipeline
+    Pipeline.create do
+      vertex { |input, _uniforms, output| output.position = input[:position] }
+      fragment { |_input, _uniforms, output| output.color = RED }
+    end
+  end
+
   test "triangles end at the near and at the far plane" do
     { near: -1, far: 1 }.each do |plane, sign|
       context = Context.new(width: 20, height: 20)
       context.clear(color: Larb::Color.black)
-      pipeline = Pipeline.create do
-        vertex { |input, _uniforms, output| output.position = input[:position] }
-        fragment { |_input, _uniforms, output| output.color = RED }
-      end
+      pipeline = red_pipeline
       pipeline.cull_mode = :none
       context.bind_pipeline(pipeline)
       # The depth grows from 0 on the left to twice the depth of the plane on the right.
@@ -104,6 +144,12 @@ class BordersTest < Test::Unit::TestCase
     OUTSIDE.each { |x, y| texture.set_pixel(x, y, RED) }
 
     assert_equal [GREEN.to_a] * 6, texture.data.map(&:to_a)
+  end
+
+  test "bytes keep their exact values" do
+    texture = Texture.from_rgba_bytes(1, 1, [1, 3, 5, 7].pack("C4"))
+
+    assert_equal [1, 3, 5, 7].map { |byte| byte / 255.0 }, texture.get_pixel(0, 0).to_a
   end
 
   test "checker alternates squares of the given size in both directions" do
