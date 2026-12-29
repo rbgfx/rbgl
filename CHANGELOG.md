@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.0 - 2026-12-30
 
 - Draw several views into one image with `Context#viewport`, for example for two players or a map in a corner.
 
