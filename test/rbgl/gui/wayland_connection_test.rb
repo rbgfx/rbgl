@@ -108,6 +108,24 @@ class WaylandProtocolObjectsTest < Test::Unit::TestCase
     file&.close!
   end
 
+  test "a toplevel asks for the full screen of any output" do
+    connection = RecordingConnection.new([])
+    toplevel = RBGL::GUI::Wayland::XdgToplevel.new(connection, 9)
+    toplevel.set_fullscreen
+    toplevel.unset_fullscreen
+
+    assert_equal [[9, 11, [[:object, 0]]], [9, 12, []]], connection.requests
+  end
+
+  test "a pool names the format of its pictures" do
+    connection = RecordingConnection.new([20, 21])
+    pool = RBGL::GUI::Wayland::ShmPool.new(connection, 13)
+    %i[argb8888 xrgb8888].each { |format| pool.create_buffer(0, 4, 2, 16, format) }
+
+    assert_equal [0, 1], connection.requests.map { |_, _, arguments| arguments.last.last }
+    assert_raise(ArgumentError) { pool.create_buffer(0, 4, 2, 16, :rgb565) }
+  end
+
   test "callback tracks done state" do
     callback = RBGL::GUI::Wayland::Callback.new(Object.new, 1)
 

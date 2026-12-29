@@ -642,6 +642,35 @@ class X11ConnectionTest < Test::Unit::TestCase
     assert_includes error.message, "opcode 16.2"
   end
 
+  test "an error names its request, its operation, and the wrong value" do
+    packet = [0, 3, 0x0107, 0x01020304, 0x0205, 16].pack("CCvVvC").ljust(32, "\0")
+    connection = build_connection(socket: FakeSocket.new(packet))
+
+    assert_raise_message("X11 protocol error 3 for request 263 (opcode 16.517, value 16909060)") { connection.send(:read_reply, 7) }
+  end
+
+  test "only errors of the ignored requests are ignored" do
+    error = ->(sequence) { [0, 3, sequence].pack("CCv").ljust(32, "\0") }
+    { 5 => 7, 65_534 => 1 }.each do |first, last|
+      connection = build_connection
+      connection.instance_variable_set(:@errors_ignored_since, first)
+      connection.instance_variable_set(:@sequence, first + 3)
+
+      [first + 1, last].each { |sequence| assert_nil connection.send(:handle_error, error.call(sequence & 0xFFFF)) }
+      assert_raise(RBGL::GUI::BackendUnavailable) { connection.send(:handle_error, error.call(first)) }
+    end
+  end
+
+  test "a screen without a usable description of its colors is reported" do
+    { [32, [16].pack("C")] => "No X11 pixmap format for root depth 24", [80, [16].pack("C")] => "No X11 visual group for root depth 24",
+      [88, [21].pack("V")] => "No X11 root visual metadata for 20" }.each do |(place, bytes), message|
+      data = build_setup_data
+      data[place, bytes.bytesize] = bytes
+
+      assert_raise_message(message) { build_connection.send(:parse_server_info, data) }
+    end
+  end
+
   test "read_reply times out instead of blocking forever" do
     connection = build_connection
 
@@ -1186,6 +1215,19 @@ class X11BackendTest < Test::Unit::TestCase
 
     def key_for_keycode(keycode)
       { 65 => :escape, 66 => :a }.fetch(keycode, keycode)
+    end
+  end
+
+  test "a closed window ignores everything" do
+    backend = RBGL::GUI::X11::Backend.allocate
+    backend.instance_variable_set(:@display, Object.new)
+
+    assert_equal [false, false], [backend.present(RBGL::Engine::Framebuffer.new(1, 1)), backend.set_pixels("\0" * 4, 1, 1)]
+    assert_equal [true, false, nil], [backend.should_close?, backend.fullscreen?, backend.clipboard_text]
+    assert_nothing_raised do
+      backend.fullscreen = true
+      backend.cursor_visible = false
+      backend.clipboard_text = "text"
     end
   end
 

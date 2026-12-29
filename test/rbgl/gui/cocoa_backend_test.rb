@@ -146,6 +146,23 @@ class CocoaBackendTest < Test::Unit::TestCase
     assert_equal [[:cursor, false], [:fullscreen, true], [32, 4, 2]], calls
   end
 
+  test "a frame is given to metaco and shown" do
+    calls = []
+    metaco = Module.new
+    metaco.define_singleton_method(:framebuffer_size) { |_handle| [2, 1] }
+    metaco.define_singleton_method(:set_pixels) { |_handle, *arguments| calls << arguments }
+    metaco.define_singleton_method(:present) { |_handle| calls << :present }
+
+    with_metaco(metaco) do |backend|
+      backend.resize(2, 1)
+      framebuffer = RBGL::Engine::Framebuffer.new(2, 1)
+      framebuffer.set_pixel(1, 0, Larb::Color.red)
+
+      assert_true backend.present(framebuffer)
+    end
+    assert_equal [[[0, 0, 0, 255, 255, 0, 0, 255].pack("C*"), 2, 1], :present], calls
+  end
+
   test "an older metaco reports the missing window settings" do
     with_metaco(Module.new) do |backend|
       assert_false backend.fullscreen?
