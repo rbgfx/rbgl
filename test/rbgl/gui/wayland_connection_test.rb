@@ -173,6 +173,56 @@ class WaylandProtocolObjectsTest < Test::Unit::TestCase
     assert_equal [[40, 1, [[:new_id, 32], [:object, 31]]], shape, shape], connection.requests.reject { |id, _, _| [30, 31].include?(id) }
   end
 
+  test "a seat releases its input objects once from the version that can" do
+    { 2 => [], 3 => [[31, 1, []], [32, 0, []]], 4 => [[31, 1, []], [32, 0, []]], 5 => [[31, 1, []], [32, 0, []], [30, 3, []]] }.each do |version, released|
+      connection = RecordingConnection.new([31, 32])
+      seat = RBGL::GUI::Wayland::Seat.new(connection, 30, version: version)
+      seat.handle_capabilities(3)
+      2.times { seat.destroy }
+
+      assert_equal released, connection.requests.drop(2), "version #{version}"
+    end
+  end
+
+  test "a buffer is available until it is used or destroyed" do
+    connection = RecordingConnection.new([])
+    buffer = RBGL::GUI::Wayland::WlBuffer.new(connection, 14)
+    released = 0
+    buffer.on_release
+    buffer.on_release { released += 1 }
+    states = [buffer.available?]
+    buffer.mark_in_use
+    states << buffer.available? << buffer.busy?
+    buffer.handle_release
+    states << buffer.available? << buffer.busy?
+    assert_equal [true, false, true, true, false, 1], [*states, released]
+
+    buffer.mark_in_use
+    2.times { buffer.destroy }
+    assert_equal [false, true, []], [buffer.available?, buffer.busy?, connection.requests]
+    buffer.handle_release
+    2.times { buffer.destroy(force: true) }
+    assert_equal [false, false, [[14, 0, []]]], [buffer.available?, buffer.busy?, connection.requests]
+  end
+
+  test "a picture replaces the one before it in the shared memory" do
+    Tempfile.create("rbgl-shm") do |file|
+      connection = RecordingConnection.new([])
+      pool = RBGL::GUI::Wayland::ShmPool.new(connection, 13)
+      buffer = RBGL::GUI::Wayland::ShmBuffer.new(file, pool, RBGL::GUI::Wayland::WlBuffer.new(connection, 14))
+      buffer.write("ABCD")
+      buffer.write("EFGH")
+      assert_equal "EFGH", File.binread(file.path)
+
+      buffer.mark_in_use
+      buffer.destroy
+      assert_equal [false, false, false], [buffer.available?, buffer.destroyed?, file.closed?]
+      buffer.wl_buffer.handle_release
+      2.times { buffer.destroy }
+      assert_equal [true, true, [[13, 1, []], [14, 0, []]]], [buffer.destroyed?, file.closed?, connection.requests.sort]
+    end
+  end
+
   test "seat input objects only send release requests when supported" do
     connection = RecordingConnection.new([41, 42])
     seat = RBGL::GUI::Wayland::Seat.new(connection, 40, version: 2)
@@ -375,6 +425,24 @@ class WaylandConnectionTest < Test::Unit::TestCase
     connection.send(:handle_event, 14, 0, +"")
 
     assert_true buffer.available?
+  end
+
+  test "handle_event leaves out events that a newer compositor adds" do
+    connection = RBGL::GUI::Wayland::Connection.allocate
+    requests = WaylandProtocolObjectsTest::RecordingConnection.new([30, 31])
+    buffer = RBGL::GUI::Wayland::WlBuffer.new(requests, 14)
+    buffer.mark_in_use
+    seat = RBGL::GUI::Wayland::Seat.new(requests, 15)
+    callback = RBGL::GUI::Wayland::Callback.new(requests, 16)
+    shell = RBGL::GUI::Wayland::XdgWmBase.new(requests, 17)
+    connection.instance_variable_set(:@objects, { 14 => buffer, 15 => seat, 16 => callback, 17 => shell })
+    connection.define_singleton_method(:flush) { nil }
+
+    [14, 15, 16, 17].each { |id| connection.send(:handle_event, id, 1, [3].pack("V")) }
+    assert_equal [true, nil, false, []], [buffer.busy?, seat.pointer, callback.done?, requests.requests]
+
+    [14, 15, 16, 17].each { |id| connection.send(:handle_event, id, 0, [3].pack("V")) }
+    assert_equal [false, 30, true, [17, 3, [[:uint, 3]]]], [buffer.busy?, seat.pointer.id, callback.done?, requests.requests.last]
   end
 
   test "forced destroy completes a deferred wl_buffer destroy" do

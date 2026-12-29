@@ -575,6 +575,31 @@ class WindowRunTest < Test::Unit::TestCase
     assert_in_delta 10.0, render_loop.fps, 0.001
   end
 
+  test "fps counts the frames of the last second, and at least two" do
+    render_loop = RBGL::GUI::Window::RenderLoop.new(target_fps: nil)
+    backend = MockLoopBackend.new(100, 100, max_frames: 100)
+    context = RBGL::Engine::Context.new(width: 100, height: 100)
+    rates = [0.0, 0.0, 0.5, 1.0, 1.25, 5.0].map do |now|
+      render_loop.step(backend: backend, context: context, process_events: -> {}, now: now)
+      render_loop.fps
+    end
+
+    assert_equal [0, 0, 4.0, 3.0, 2 / 0.75, 1 / 3.75], rates
+  end
+
+  test "a stopped render loop draws nothing more" do
+    render_loop = RBGL::GUI::Window::RenderLoop.new(target_fps: nil)
+    backend = MockLoopBackend.new(100, 100, max_frames: 1)
+    context = RBGL::Engine::Context.new(width: 100, height: 100)
+    drawn = 0
+    step = -> { render_loop.step(backend: backend, context: context, process_events: -> { drawn += 1 }, now: 1.0) }
+
+    assert_equal [1.0, false, 1], [step.call, step.call, drawn]
+    render_loop.start
+    render_loop.stop
+    assert_equal [false, 1], [step.call, drawn]
+  end
+
   test "render loop rejects a non-positive target frame rate" do
     assert_raise(ArgumentError) { RBGL::GUI::Window::RenderLoop.new(target_fps: 0) }
   end

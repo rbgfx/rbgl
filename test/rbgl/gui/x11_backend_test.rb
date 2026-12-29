@@ -938,6 +938,63 @@ class X11ConnectionTest < Test::Unit::TestCase
     data.bytesize.times { |length| assert_raise_message("Truncated X11 setup response") { parser.parse(data[0, length]) } }
   end
 
+  test "a graphics context gets the colors that are given" do
+    encoder = RBGL::GUI::X11::RequestEncoder.new
+
+    { {} => [0], { foreground: 7 } => [4, 7], { background: 9 } => [8, 9], { foreground: 7, background: 9 } => [12, 7, 9] }.each do |colors, values|
+      assert_equal [1, 2, *values], encoder.create_gc_data(1, 2, colors).unpack("V*")
+    end
+  end
+
+  test "requests are filled up to four bytes and end at the limit of the protocol" do
+    encoder = RBGL::GUI::X11::RequestEncoder.new
+
+    assert_equal ["", "a\0\0\0", "ab\0\0", "abc\0", "abcd", "abcde\0\0\0"], (0..5).map { |length| encoder.pad_to_4("abcde"[0, length]) }
+    assert_equal [[1, 0, 1], [1, 0, 2], [1, 0, 2], [1, 0, 3]], [0, 1, 4, 5].map { |length| encoder.request_packet(1, "x" * length).unpack("CCv") }
+    assert_equal [1, 0, 65_535], encoder.request_packet(1, "\0" * 262_136).unpack("CCv")
+    assert_raise(ArgumentError) { encoder.request_packet(1, "\0" * 262_137) }
+  end
+
+  test "a property that is longer than a request is sent in full requests" do
+    connection = build_connection
+    connection.instance_variable_set(:@maximum_request_length, 10)
+    sent = []
+    connection.define_singleton_method(:send_request) { |_opcode, data, mode = 0| sent << [mode, data.byteslice(20..)] }
+
+    connection.replace_property(1, 2, 3, "a" * 16 + "b" * 16 + "c", format: 8)
+    connection.replace_property(1, 2, 3, [1, 2, 3, 4, 5], format: 32)
+
+    assert_equal [[0, "a" * 16], [2, "b" * 16], [2, "c"]], sent.first(3).map { |mode, bytes| [mode, bytes.delete("\0")] }
+    assert_equal [[0, [1, 2, 3, 4]], [2, [5]]], sent.drop(3).map { |mode, bytes| [mode, bytes.unpack("V*")] }
+  end
+
+  test "a reply that arrives between events waits for its request" do
+    reply = [1, 0, 5].pack("CCv").ljust(32, "\0")
+    connection = build_connection(socket: FakeSocket.new(reply + [9].pack("C").ljust(32, "\0")))
+
+    assert_equal({ type: :focus_in }, connection.next_event)
+    assert_equal reply, connection.send(:read_reply, 5)
+    assert_raise(RBGL::GUI::BackendUnavailable) { connection.send(:read_reply, 5) }
+  end
+
+  test "selection events are read completely" do
+    parser = RBGL::GUI::X11::EventParser.new
+    packet = ->(type, *values) { [type, 0, 0, *values].pack("CCvV*").ljust(32, "\0") }
+
+    assert_equal({ type: :selection_clear }, parser.parse(packet.call(29)))
+    assert_equal({ type: :selection_request, time: 1, requestor: 3, selection: 4, target: 5, property: 6 }, parser.parse(packet.call(30, 1, 2, 3, 4, 5, 6)))
+    assert_equal({ type: :selection_notify, selection: 3, target: 4, property: 5 }, parser.parse(packet.call(31, 1, 2, 3, 4, 5)))
+    assert_equal({ type: :property_notify, atom: 2, changed: true }, parser.parse(packet.call(28, 1, 2, 3, 0)))
+    assert_equal %i[modifier keyboard pointer unknown], (0..3).map { |code| parser.parse([34, code].pack("CC").ljust(32, "\0"))[:request] }
+  end
+
+  test "keysyms next to the digits and letters are not taken for them" do
+    mapper = RBGL::GUI::X11::KeyMapper
+
+    assert_equal %i[zero nine a z a z], [0x30, 0x39, 0x41, 0x5A, 0x61, 0x7A].map { |keysym| mapper.key(keysym, fallback: 1) }
+    assert_equal [1] * 4, [0x3A, 0x40, 0x7B, 0].map { |keysym| mapper.key(keysym, fallback: 1) }
+  end
+
   test "Xauthority offers a cookie only to the host and display it belongs to" do
     authority = RBGL::GUI::X11::XAuthority
     find = ->(family, address, display, host) { authority.new(xauthority_entry(family, address, display, "cookie")).cookie_for(host: host, display_number: 0) }
