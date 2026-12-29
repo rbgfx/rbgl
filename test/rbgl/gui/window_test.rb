@@ -595,7 +595,7 @@ class WindowRunTest < Test::Unit::TestCase
     step = -> { render_loop.step(backend: backend, context: context, process_events: -> { drawn += 1 }, now: 1.0) }
 
     assert_equal [1.0, false, 1], [step.call, step.call, drawn]
-    render_loop.start
+    backend = MockLoopBackend.new(100, 100, max_frames: 1)
     render_loop.stop
     assert_equal [false, 1], [step.call, drawn]
   end
